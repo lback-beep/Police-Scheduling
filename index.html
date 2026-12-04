@@ -1,0 +1,3036 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="tool">
+  <meta name="design-style" content="carbon">
+  <title>警察一週勤務排班與勤休檢核表</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;600&family=Noto+Sans+TC:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* 1. Carbon style tokens */
+      --background: #ffffff;
+      --surface-container-low: #f4f4f4;
+      --surface-container: #f4f4f4;
+      --surface-container-high: #e0e0e0;
+
+      --on-surface: #161616;
+      --on-surface-variant: #525252;
+
+      --outline: #8d8d8d;
+      --outline-variant: #e0e0e0;
+
+      --primary: #0f62fe;
+      --on-primary: #ffffff;
+      --primary-container: #d0e2ff;
+      --on-primary-container: #161616;
+      --secondary: #6f6f6f;
+      --tertiary: #198038;
+      --error: #da1e28;
+      --on-error: #ffffff;
+
+      --data-1: #0f62fe;
+      --data-2: #6929c4;
+      --data-3: #005d5d;
+      --data-4: #9f1853;
+      --data-context: #8d8d8d;
+
+      --font-headline: 'Noto Sans TC', 'IBM Plex Sans', sans-serif;
+      --font-body: 'Noto Sans TC', 'IBM Plex Sans', sans-serif;
+      --font-label: 'IBM Plex Mono', 'Noto Sans TC', monospace;
+
+      --rounded: 0.125rem;
+      --rounded-lg: 0.25rem;
+      --rounded-full: 0.75rem;
+
+      --shadow-1: 0 2px 6px rgb(0 0 0 / 0.1);
+      --shadow-2: 0 4px 12px rgb(0 0 0 / 0.12);
+      --rule: 1px solid var(--outline-variant);
+      --field-rule: 1px solid var(--outline);
+      --indicator: 2px solid var(--primary);
+
+      /* 2. Domain semantic & duty tokens */
+      --positive: #198038;
+      --positive-bg: #defbe6;
+      --on-positive-bg: #0e6027;
+      --warning: #8a5300;
+      --warning-bg: #fcf4d6;
+      --on-warning-bg: #161616;
+      --error-bg: #fff1f1;
+      --on-error-bg: #750e13;
+
+      --duty-patrol: #0f62fe;
+      --duty-inspect: #6929c4;
+      --duty-watch: #005d5d;
+      --duty-desk: #9f1853;
+      --duty-standby: #525252;
+      --duty-beat: #00539a;
+      --duty-briefing: #393939;
+      --duty-break-bg: #edf5ff;
+      --midnight-band: #edf5ff;
+      --night-band: #f4f4f4;
+
+      --focus: #0f62fe;
+      --primary-hover: #0353e9;
+      --error-hover: #ba1b23;
+
+      /* 3. Type scale (Focused Tool / Dashboard) */
+      --display-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
+      --headline-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+      --subhead-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+      --label-size: 0.75rem;
+
+      /* 4. Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* 5. Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-lg);
+      padding: var(--space-lg);
+      max-width: 1320px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Typography helpers */
+    .mono-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      color: var(--on-surface-variant);
+      letter-spacing: 0.04em;
+    }
+    .mono-label-zh {
+      font-family: var(--font-body);
+      font-size: var(--label-size);
+      font-weight: 500;
+      color: var(--on-surface-variant);
+      letter-spacing: 0;
+      text-transform: none;
+    }
+    .mono-num {
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Header & Top Controls */
+    .masthead {
+      border-bottom: var(--rule);
+      padding-bottom: var(--space-lg);
+      display: grid;
+      gap: var(--space-md);
+    }
+    .masthead-eyebrow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .tag-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      height: 24px;
+      padding: 0 var(--space-sm);
+      border-radius: var(--rounded-full);
+      font-size: var(--label-size);
+      font-weight: 500;
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      white-space: nowrap;
+    }
+    .tag-pill--ok { background: var(--positive-bg); color: var(--on-positive-bg); }
+    .tag-pill--warn { background: var(--warning-bg); color: var(--on-warning-bg); }
+    .tag-pill--err { background: var(--error-bg); color: var(--on-error-bg); }
+    .tag-pill--neutral { background: var(--surface-container-high); color: var(--on-surface); }
+
+    .headline-display {
+      font-family: var(--font-headline);
+      font-size: var(--display-size);
+      font-weight: 300;
+      line-height: 1.2;
+      margin: 0;
+      letter-spacing: 0;
+    }
+    .headline-display strong { font-weight: 600; }
+    .masthead-sub {
+      margin: 0;
+      color: var(--on-surface-variant);
+      max-width: 72ch;
+      font-size: var(--body-size);
+    }
+
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: var(--space-md);
+      padding-top: var(--space-sm);
+    }
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      min-width: 180px;
+    }
+    .field-group label {
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      font-weight: 500;
+    }
+    .carbon-select, .carbon-input {
+      height: 40px;
+      background: var(--surface-container);
+      border: 0;
+      border-bottom: var(--field-rule);
+      border-radius: 0;
+      padding: 0 var(--space-md);
+      font-size: 0.875rem;
+      color: var(--on-surface);
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    .carbon-select {
+      padding-right: var(--space-xl);
+      cursor: pointer;
+    }
+    .carbon-select:hover, .carbon-input:hover {
+      background: var(--surface-container-high);
+    }
+
+    /* Carbon Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      min-height: 40px;
+      padding: var(--space-sm) var(--space-md);
+      border-radius: 0;
+      border: 1px solid transparent;
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      white-space: nowrap;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+    .btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary {
+      background: transparent;
+      color: var(--primary);
+      border-color: var(--primary);
+    }
+    .btn-secondary:hover { background: var(--primary-container); color: var(--on-primary-container); }
+    .btn-ghost {
+      background: var(--surface-container);
+      color: var(--on-surface);
+      border-color: var(--outline-variant);
+    }
+    .btn-ghost:hover { background: var(--surface-container-high); }
+    .btn-danger-ghost {
+      background: var(--surface-container);
+      color: var(--error);
+      border-color: var(--outline-variant);
+    }
+    .btn-danger-ghost:hover { background: var(--error-bg); }
+    .btn-danger-armed {
+      background: var(--error);
+      color: var(--on-error);
+    }
+    .btn-danger-armed:hover { background: var(--error-hover); }
+    .btn-sm {
+      min-height: 32px;
+      padding: var(--space-xs) var(--space-sm);
+      font-size: 0.8125rem;
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+      margin-left: auto;
+    }
+
+    /* Inline notification banner */
+    .status-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      padding: var(--space-sm) var(--space-md);
+      background: var(--surface-container);
+      border-left: 3px solid var(--primary);
+      font-size: 0.875rem;
+    }
+    .status-strip--ok { border-left-color: var(--positive); }
+    .status-strip--warn { border-left-color: var(--warning); }
+    .status-strip--err { border-left-color: var(--error); }
+    .status-strip-left {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    /* KPI Tiles */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+    .kpi-tile {
+      background: var(--surface-container);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--space-xs);
+      border-bottom: 2px solid transparent;
+    }
+    .kpi-tile--key { border-bottom: var(--indicator); }
+    .kpi-tile--err { border-bottom: 2px solid var(--error); }
+    .kpi-tile--ok { border-bottom: 2px solid var(--positive); }
+    .kpi-val {
+      font-family: var(--font-label);
+      font-size: clamp(1.5rem, 1.2rem + 0.8vw, 1.875rem);
+      font-weight: 300;
+      line-height: 1.2;
+      color: var(--on-surface);
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-val--ok { color: var(--positive); font-weight: 500; }
+    .kpi-val--err { color: var(--error); font-weight: 500; }
+    .kpi-val--warn { color: var(--warning); font-weight: 500; }
+    .kpi-helper {
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    /* Section Header */
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      border-bottom: var(--rule);
+      padding-bottom: var(--space-sm);
+    }
+    .section-title {
+      font-family: var(--font-headline);
+      font-size: var(--headline-size);
+      font-weight: 300;
+      margin: 0;
+      line-height: 1.25;
+    }
+    .section-title strong { font-weight: 600; }
+
+    /* Carbon Tabs */
+    .tab-bar {
+      display: flex;
+      align-items: center;
+      border-bottom: var(--rule);
+      gap: var(--space-lg);
+    }
+    .tab-btn {
+      background: transparent;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      padding: var(--space-sm) var(--space-xs);
+      font-size: 0.9375rem;
+      font-weight: 400;
+      color: var(--on-surface-variant);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      min-height: 44px;
+      margin-bottom: -1px;
+      transition: color var(--dur-micro) var(--ease-out);
+    }
+    .tab-btn:hover { color: var(--on-surface); }
+    .tab-btn.is-active {
+      color: var(--on-surface);
+      font-weight: 600;
+      border-bottom: var(--indicator);
+    }
+
+    /* 7-Day Matrix Table */
+    .matrix-scroll {
+      width: 100%;
+      overflow-x: auto;
+      border: var(--rule);
+      background: var(--background);
+    }
+    .roster-table {
+      width: 100%;
+      min-width: 940px;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    .roster-table thead th {
+      background: var(--surface-container-high);
+      color: var(--on-surface);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-align: left;
+      padding: var(--space-sm) var(--space-sm);
+      border-bottom: var(--rule);
+    }
+    .roster-table thead th.col-officer { width: 175px; }
+    .roster-table thead th.col-summary { width: 104px; text-align: right; }
+    .roster-table tbody tr {
+      border-bottom: var(--rule);
+    }
+    .roster-table tbody tr:nth-child(even) td.officer-cell,
+    .roster-table tbody tr:nth-child(even) td.summary-cell {
+      background: var(--surface-container-low);
+    }
+    .officer-cell {
+      padding: var(--space-sm);
+      vertical-align: top;
+      background: var(--background);
+    }
+    .officer-name-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-xs);
+    }
+    .officer-name {
+      font-weight: 600;
+      font-size: 0.9375rem;
+      color: var(--on-surface);
+    }
+    .officer-meta {
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      margin-top: 2px;
+    }
+    .summary-cell {
+      padding: var(--space-sm);
+      vertical-align: top;
+      text-align: right;
+      background: var(--background);
+    }
+    .summary-hours {
+      font-family: var(--font-label);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .summary-sub {
+      font-size: 0.75rem;
+      color: var(--on-surface-variant);
+      font-family: var(--font-label);
+    }
+
+    /* Interactive Shift Cell */
+    .day-cell {
+      padding: 0;
+      vertical-align: top;
+      border-left: var(--rule);
+      background: var(--background);
+    }
+    .cell-btn {
+      width: 100%;
+      min-height: 92px;
+      padding: var(--space-sm);
+      background: transparent;
+      border: 0;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--space-xs);
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    .cell-btn:hover { background: var(--surface-container-low); }
+    .cell-btn--rest { background: var(--surface-container-low); }
+    .cell-btn--rest:hover { background: var(--surface-container-high); }
+    .cell-btn--selected {
+      background: var(--primary-container);
+      box-shadow: inset 0 0 0 2px var(--primary);
+    }
+    .cell-btn--selected:hover { background: var(--primary-container); }
+    .cell-btn--err {
+      box-shadow: inset 3px 0 0 0 var(--error);
+    }
+    .cell-btn--warn {
+      box-shadow: inset 3px 0 0 0 var(--warning);
+    }
+    .cell-btn--selected.cell-btn--err {
+      box-shadow: inset 0 0 0 2px var(--primary), inset 5px 0 0 0 var(--error);
+    }
+    .cell-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-xs);
+      width: 100%;
+    }
+    .cell-hours {
+      font-family: var(--font-label);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--on-surface);
+    }
+    .cell-time {
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      color: var(--on-surface-variant);
+      line-height: 1.3;
+    }
+    .cell-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+    }
+    .duty-chip {
+      display: inline-block;
+      padding: 1px 5px;
+      font-size: 0.6875rem;
+      font-weight: 500;
+      color: var(--on-primary);
+      line-height: 1.35;
+    }
+    .duty-chip--patrol { background: var(--duty-patrol); }
+    .duty-chip--inspect { background: var(--duty-inspect); }
+    .duty-chip--watch { background: var(--duty-watch); }
+    .duty-chip--desk { background: var(--duty-desk); }
+    .duty-chip--standby { background: var(--duty-standby); }
+    .duty-chip--beat { background: var(--duty-beat); }
+    .duty-chip--briefing { background: var(--duty-briefing); }
+    .duty-chip--break {
+      background: var(--duty-break-bg);
+      color: var(--on-primary-container);
+      border: 1px solid var(--outline-variant);
+    }
+
+    .cell-status-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 0.6875rem;
+      font-weight: 600;
+    }
+    .dot-err { color: var(--error); }
+    .dot-warn { color: var(--warning); }
+    .dot-ok { color: var(--positive); }
+
+    /* 24-Hour Gantt Timeline View */
+    .gantt-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      margin-bottom: var(--space-md);
+    }
+    .day-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+    .day-pill {
+      min-height: 36px;
+      padding: var(--space-xs) var(--space-md);
+      background: var(--surface-container);
+      border: 1px solid var(--outline-variant);
+      cursor: pointer;
+      font-size: 0.875rem;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+    .day-pill:hover { background: var(--surface-container-high); }
+    .day-pill.is-active {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+
+    .gantt-wrap {
+      border: var(--rule);
+      overflow-x: auto;
+      background: var(--background);
+    }
+    .gantt-grid {
+      min-width: 920px;
+    }
+    .gantt-header, .gantt-row, .gantt-coverage {
+      display: grid;
+      grid-template-columns: 165px minmax(0, 1fr);
+      border-bottom: var(--rule);
+    }
+    .gantt-header {
+      background: var(--surface-container-high);
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .gantt-label-col {
+      padding: var(--space-sm);
+      border-right: var(--rule);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .gantt-hours-axis {
+      display: grid;
+      grid-template-columns: repeat(24, minmax(0, 1fr));
+      position: relative;
+    }
+    .gantt-hour-tick {
+      text-align: center;
+      padding: var(--space-xs) 0;
+      border-left: var(--rule);
+      font-family: var(--font-label);
+      font-size: 0.6875rem;
+    }
+    .gantt-hour-tick--midnight {
+      background: var(--midnight-band);
+      color: var(--on-primary-container);
+    }
+    .gantt-track {
+      position: relative;
+      height: 52px;
+      display: grid;
+      grid-template-columns: repeat(24, minmax(0, 1fr));
+      cursor: pointer;
+    }
+    .gantt-row:hover .gantt-track { background: var(--surface-container-low); }
+    .gantt-bg-cell {
+      border-left: 1px solid var(--outline-variant);
+      height: 100%;
+    }
+    .gantt-bg-cell--midnight { background: var(--midnight-band); opacity: 0.55; }
+    .gantt-bar {
+      position: absolute;
+      top: 8px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--on-primary);
+      overflow: hidden;
+      white-space: nowrap;
+      padding: 0 4px;
+      border-right: 1px solid var(--background);
+    }
+    .gantt-bar--carry {
+      opacity: 0.55;
+      border-bottom: 2px dashed var(--on-surface);
+    }
+    .gantt-coverage-cells {
+      display: grid;
+      grid-template-columns: repeat(24, minmax(0, 1fr));
+    }
+    .cov-cell {
+      padding: var(--space-sm) 2px;
+      text-align: center;
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      font-weight: 600;
+      border-left: var(--rule);
+      background: var(--surface-container);
+    }
+    .cov-cell--zero {
+      background: var(--error-bg);
+      color: var(--error);
+    }
+    .cov-cell--low {
+      background: var(--warning-bg);
+      color: var(--warning);
+    }
+    .cov-cell--ok {
+      background: var(--positive-bg);
+      color: var(--on-positive-bg);
+    }
+
+    /* Legend row */
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-md);
+      padding: var(--space-sm) 0;
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+    .legend-swatch {
+      width: 12px;
+      height: 12px;
+      display: inline-block;
+    }
+
+    /* Workbench: Shift Editor (Left 7fr) + Compliance Inspector (Right 5fr) */
+    .workbench-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .layer-panel {
+      background: var(--surface-container);
+      padding: var(--space-lg);
+      display: grid;
+      gap: var(--space-md);
+    }
+    .layer-subpanel {
+      background: var(--background);
+      border: var(--rule);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-sm);
+    }
+
+    .preset-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+    .preset-chip {
+      min-height: 34px;
+      padding: var(--space-xs) var(--space-sm);
+      background: var(--background);
+      border: 1px solid var(--outline);
+      font-size: 0.8125rem;
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    .preset-chip:hover {
+      background: var(--primary-container);
+      border-color: var(--primary);
+    }
+
+    .segment-list {
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .segment-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1.2fr) auto auto;
+      gap: var(--space-sm);
+      align-items: end;
+      background: var(--background);
+      border: var(--rule);
+      padding: var(--space-sm);
+    }
+    .segment-dur {
+      font-family: var(--font-label);
+      font-size: 0.8125rem;
+      color: var(--on-surface-variant);
+      padding-bottom: var(--space-sm);
+      white-space: nowrap;
+    }
+
+    .copy-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      border-top: var(--rule);
+      padding-top: var(--space-md);
+    }
+    .copy-days {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+    .day-check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px var(--space-sm);
+      background: var(--background);
+      border: 1px solid var(--outline-variant);
+      font-size: 0.8125rem;
+      cursor: pointer;
+      min-height: 32px;
+    }
+
+    /* Compliance Audit List */
+    .audit-metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-sm);
+    }
+    .mini-metric {
+      background: var(--background);
+      border: var(--rule);
+      padding: var(--space-sm) var(--space-md);
+    }
+    .mini-metric-val {
+      font-family: var(--font-label);
+      font-size: 1.25rem;
+      font-weight: 400;
+      margin-top: 2px;
+    }
+    .changeover-box {
+      background: var(--background);
+      border: var(--rule);
+      padding: var(--space-sm) var(--space-md);
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .changeover-track {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      font-family: var(--font-label);
+      font-size: 0.8125rem;
+    }
+
+    .rule-list {
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .rule-item {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-sm);
+      padding: var(--space-sm);
+      background: var(--background);
+      border-left: 3px solid var(--outline);
+      font-size: 0.875rem;
+    }
+    .rule-item--ok { border-left-color: var(--positive); }
+    .rule-item--warn { border-left-color: var(--warning); background: var(--warning-bg); }
+    .rule-item--err { border-left-color: var(--error); background: var(--error-bg); }
+    .rule-clause {
+      font-size: 0.75rem;
+      color: var(--on-surface-variant);
+      display: block;
+      margin-top: 2px;
+    }
+
+    /* Bottom Analytics & Squad Audit Section */
+    .analytics-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .audit-feed {
+      border: var(--rule);
+      background: var(--background);
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    .audit-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: var(--space-sm);
+      align-items: center;
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--rule);
+      font-size: 0.875rem;
+    }
+    .audit-row:last-child { border-bottom: 0; }
+    .chart-box {
+      background: var(--surface-container);
+      padding: var(--space-md);
+    }
+    .chart-wrap {
+      position: relative;
+      min-height: 300px;
+      height: 320px;
+      width: 100%;
+    }
+
+    /* Roster Management & Regulatory Reference */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .ref-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+    .ref-table th {
+      background: var(--surface-container-high);
+      text-align: left;
+      padding: var(--space-sm);
+      font-size: var(--label-size);
+      border-bottom: var(--rule);
+    }
+    .ref-table td {
+      padding: var(--space-sm);
+      border-bottom: var(--rule);
+      vertical-align: top;
+    }
+    .ref-table tr:nth-child(even) td {
+      background: var(--surface-container-low);
+    }
+
+    .footer-note {
+      border-top: var(--rule);
+      padding-top: var(--space-md);
+      color: var(--on-surface-variant);
+      font-size: var(--label-size);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 1024px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .workbench-grid, .analytics-grid, .bottom-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .page-grid { padding: var(--space-sm); gap: var(--space-md); }
+      .kpi-grid { grid-template-columns: 1fr; }
+      .toolbar-actions { margin-left: 0; width: 100%; }
+      .segment-row { grid-template-columns: 1fr 1fr; }
+      .audit-metrics { grid-template-columns: 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-grid">
+    <!-- Masthead & Global Controls -->
+    <header class="masthead">
+      <div class="masthead-eyebrow">
+        <span class="mono-label">DUTY ROSTER &amp; COMPLIANCE WORKBENCH · 112.09.01 施行版</span>
+        <span class="tag-pill tag-pill--neutral" id="badge-regime-label">一般輪班制（要點第4點）</span>
+        <span class="tag-pill" id="badge-save-state">狀態已同步</span>
+      </div>
+      <h1 class="headline-display">警察一週<strong>勤務排班與勤休檢核表</strong></h1>
+      <p class="masthead-sub">
+        依據《警察機關輪班輪休人員勤休實施要點》及《警察勤務條例》，提供七日勤務編排、二十四小時警力銜接檢視，並即時檢核每日服勤上限、換班連續休息（11小時／8小時）、深夜勤（4小時）與每週輪休保障。
+      </p>
+
+      <div class="toolbar-row">
+        <div class="field-group">
+          <label for="select-preset">排班情境範本</label>
+          <select id="select-preset" class="carbon-select" onchange="handlePresetSelectChange()">
+            <option value="compliant">一般標準輪班（100% 合規示範）</option>
+            <option value="stress">尖峰超時與違規偵測範例</option>
+            <option value="blank">空白排班表（從零編排）</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="select-regime">勤休適用規範</label>
+          <select id="select-regime" class="carbon-select" onchange="handleRegimeChange(this.value)">
+            <option value="standard">第4點 一般輪班制（上限12h／急迫14h・換班11h）</option>
+            <option value="special">第5點 專案/刑偵/主管（上限16h・換班8h）</option>
+            <option value="special6">第6點 特勤/聚眾/選舉（不限16h但不得連逾3日・換班8h）</option>
+            <option value="overnight">第8點 值宿所勤務（上限12h・換班8h）</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="select-rest-mode">輪休計算機制</label>
+          <select id="select-rest-mode" class="carbon-select" onchange="handleRestModeChange(this.value)">
+            <option value="weekly2">每週 2 日輪休（原則）</option>
+            <option value="flex4w8">每 2 週 4 日 / 每 4 週 8 日彈性調整</option>
+          </select>
+        </div>
+
+        <div class="toolbar-actions">
+          <button type="button" class="btn btn-secondary" onclick="exportScheduleCSV()">
+            <span>匯出勤務表 CSV</span>
+            <i data-lucide="download" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="btn btn-danger-ghost" id="btn-reset-all" onclick="handleResetClick(this)">
+            <span>重設為標準範本</span>
+            <i data-lucide="rotate-ccw" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Inline Feedback Strip -->
+    <div class="status-strip status-strip--ok" id="global-status-strip" role="status" aria-live="polite">
+      <div class="status-strip-left">
+        <i data-lucide="check-circle-2" aria-hidden="true"></i>
+        <span id="global-status-text">已載入八人標準分駐所週班表，點選任一員警與星期格即可調整勤務並即時檢核。</span>
+      </div>
+      <span class="mono-label" id="global-status-meta">8 名員警 · 7 日</span>
+    </div>
+
+    <!-- KPI Verdict Strip -->
+    <section class="kpi-grid" aria-label="全隊勤休指標摘要">
+      <div class="kpi-tile kpi-tile--key" id="kpi-card-verdict">
+        <span class="mono-label-zh">法規合規檢核結果</span>
+        <div class="kpi-val" id="kpi-verdict-val">--</div>
+        <span class="kpi-helper" id="kpi-verdict-sub">--</span>
+      </div>
+      <div class="kpi-tile">
+        <span class="mono-label-zh">全隊週總服勤／人均時數</span>
+        <div class="kpi-val" id="kpi-hours-val">--</div>
+        <span class="kpi-helper" id="kpi-hours-sub">--</span>
+      </div>
+      <div class="kpi-tile">
+        <span class="mono-label-zh">週超時服勤與月累計推估</span>
+        <div class="kpi-val" id="kpi-overtime-val">--</div>
+        <span class="kpi-helper" id="kpi-overtime-sub">--</span>
+      </div>
+      <div class="kpi-tile">
+        <span class="mono-label-zh">輪休與換班間隔達標</span>
+        <div class="kpi-val" id="kpi-rest-val">--</div>
+        <span class="kpi-helper" id="kpi-rest-sub">--</span>
+      </div>
+    </section>
+
+    <!-- Primary Scheduling Stage -->
+    <section aria-labelledby="heading-roster-stage">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title" id="heading-roster-stage">一週勤務<strong>編排與檢視</strong></h2>
+          <div class="legend-row" aria-label="勤務方式圖例">
+            <span class="legend-item"><span class="legend-swatch" style="background: var(--duty-patrol);"></span>巡邏</span>
+            <span class="legend-item"><span class="legend-swatch" style="background: var(--duty-inspect);"></span>臨檢</span>
+            <span class="legend-item"><span class="legend-swatch" style="background: var(--duty-watch);"></span>守望</span>
+            <span class="legend-item"><span class="legend-swatch" style="background: var(--duty-desk);"></span>值班</span>
+            <span class="legend-item"><span class="legend-swatch" style="background: var(--duty-standby);"></span>備勤</span>
+            <span class="legend-item"><span class="legend-swatch" style="background: var(--duty-beat);"></span>勤區查察</span>
+            <span class="legend-item"><span class="legend-swatch" style="background: var(--duty-break-bg); border: 1px solid var(--outline-variant);"></span>日中休息（不計時）</span>
+          </div>
+        </div>
+        <div class="tab-bar" role="tablist" aria-label="排班檢視模式">
+          <button type="button" class="tab-btn is-active" id="tab-matrix" role="tab" aria-selected="true" onclick="switchScheduleView('matrix')">
+            <i data-lucide="calendar-days" aria-hidden="true"></i>
+            <span>七日人員矩陣</span>
+          </button>
+          <button type="button" class="tab-btn" id="tab-gantt" role="tab" aria-selected="false" onclick="switchScheduleView('gantt')">
+            <i data-lucide="gantt-chart" aria-hidden="true"></i>
+            <span>單日 24 小時警力線圖</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- View 1: 7-Day Matrix -->
+      <div id="view-matrix" style="margin-top: var(--space-md);">
+        <div class="matrix-scroll">
+          <table class="roster-table" id="roster-table">
+            <thead>
+              <tr>
+                <th class="col-officer">員警（職稱／年資）</th>
+                <th>週一</th>
+                <th>週二</th>
+                <th>週三</th>
+                <th>週四</th>
+                <th>週五</th>
+                <th>週六</th>
+                <th>週日</th>
+                <th class="col-summary">週統計</th>
+              </tr>
+            </thead>
+            <tbody id="roster-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- View 2: 24-Hour Daily Gantt & Coverage -->
+      <div id="view-gantt" hidden style="margin-top: var(--space-md);">
+        <div class="gantt-controls">
+          <div class="day-pills" id="gantt-day-pills" role="group" aria-label="選擇檢視星期"></div>
+          <span class="mono-label-zh">淺藍底紋為深夜勤時段（00:00–06:00，條例第16條原則不超過 4 小時）；虛線框為前日跨夜延續班次。</span>
+        </div>
+        <div class="gantt-wrap">
+          <div class="gantt-grid" id="gantt-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Single-Day Shift Editor & Compliance Inspector -->
+    <section class="workbench-grid" aria-label="單日勤務編輯與法規檢核工作區">
+      <!-- Left: Shift Editor -->
+      <div class="layer-panel">
+        <div class="section-head">
+          <div>
+            <span class="mono-label">SHIFT &amp; SEGMENT EDITOR</span>
+            <h3 class="section-title" id="editor-title">編輯勤務：--</h3>
+          </div>
+          <div class="preset-strip" role="group" aria-label="本日狀態切換">
+            <button type="button" class="btn btn-sm btn-primary" id="btn-mode-duty" onclick="setSelectedDayStatus('duty')">排定勤務</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-mode-rest" onclick="setSelectedDayStatus('rest')">輪休（全日）</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-mode-leave" onclick="setSelectedDayStatus('leave')">補休／公假</button>
+          </div>
+        </div>
+
+        <div id="editor-duty-body">
+          <div class="layer-subpanel">
+            <span class="mono-label-zh">一鍵套用常用合規班型（自動含日中連續休息 1 小時）</span>
+            <div class="preset-strip">
+              <button type="button" class="preset-chip" onclick="applyShiftPreset('day8')">日勤標準 8h（08–17）</button>
+              <button type="button" class="preset-chip" onclick="applyShiftPreset('swing8')">午夜勤 8h（14–23）</button>
+              <button type="button" class="preset-chip" onclick="applyShiftPreset('early8')">早班日勤 8h（05–14）</button>
+              <button type="button" class="preset-chip" onclick="applyShiftPreset('midnight8')">深夜合規 8h（20–次05）</button>
+              <button type="button" class="preset-chip" onclick="applyShiftPreset('ot10')">一般延長 10h（08–19）</button>
+              <button type="button" class="preset-chip" onclick="applyShiftPreset('split8')">兩時段班 8h（06–10 / 16–20）</button>
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-top: var(--space-md);">
+            <span class="mono-label-zh">當日勤務時段明細（跨日連續服勤計入當日班次）</span>
+            <button type="button" class="btn btn-sm btn-secondary" onclick="addSegmentToSelected()">
+              <span>新增勤務時段</span>
+              <i data-lucide="plus" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          <div class="segment-list" id="editor-segments"></div>
+        </div>
+
+        <div id="editor-rest-body" class="layer-subpanel" hidden>
+          <strong id="editor-rest-heading">本日設定為「輪休（全日）」</strong>
+          <p style="margin: 0; color: var(--on-surface-variant); font-size: 0.875rem;">
+            依《警察機關輪班輪休人員勤休實施要點》第7點，服勤人員每週應有 2 日休息；因勤務需要得調整為每 2 週 4 日或每 4 週 8 日。輪休日不編排任何勤務或勤前教育。
+          </p>
+        </div>
+
+        <!-- Copy shift across days -->
+        <div class="copy-bar">
+          <div>
+            <span class="mono-label-zh" style="display: block; margin-bottom: var(--space-xs);">將本日編排快速複製至本員警其他星期：</span>
+            <div class="copy-days" id="copy-days-checks"></div>
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" onclick="copySelectedShiftToDays()">
+            <span>套用複製</span>
+            <i data-lucide="copy" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Live Compliance Inspector -->
+      <div class="layer-panel">
+        <div class="section-head">
+          <div>
+            <span class="mono-label">COMPLIANCE INSPECTOR</span>
+            <h3 class="section-title">當日與<strong>換班法規檢核</strong></h3>
+          </div>
+          <span class="tag-pill" id="inspector-badge">--</span>
+        </div>
+
+        <div class="audit-metrics">
+          <div class="mini-metric">
+            <span class="mono-label-zh">當日總服勤（含超時）</span>
+            <div class="mini-metric-val" id="insp-total-h">--</div>
+          </div>
+          <div class="mini-metric">
+            <span class="mono-label-zh">深夜勤時數（00–06）</span>
+            <div class="mini-metric-val" id="insp-midnight-h">--</div>
+          </div>
+          <div class="mini-metric">
+            <span class="mono-label-zh">日中連續休息（不計時）</span>
+            <div class="mini-metric-val" id="insp-break-h">--</div>
+          </div>
+          <div class="mini-metric">
+            <span class="mono-label-zh">當日編排時段數</span>
+            <div class="mini-metric-val" id="insp-segments-cnt">--</div>
+          </div>
+        </div>
+
+        <div class="changeover-box">
+          <span class="mono-label-zh">前後班次間隔（更換班次休息時間）</span>
+          <div class="changeover-track">
+            <span id="insp-prev-gap">前班間隔：--</span>
+            <span aria-hidden="true">→</span>
+            <span id="insp-next-gap">次班間隔：--</span>
+          </div>
+        </div>
+
+        <div>
+          <span class="mono-label-zh" style="display: block; margin-bottom: var(--space-xs);">逐條檢核明細</span>
+          <div class="rule-list" id="insp-rule-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Squad Audit Feed & Workload Chart -->
+    <section class="analytics-grid" aria-label="全隊違規異常清單與勤務勞逸統計">
+      <div>
+        <div class="section-head" style="margin-bottom: var(--space-md);">
+          <div>
+            <h2 class="section-title">全隊<strong>勤休稽核清單</strong></h2>
+          </div>
+          <div class="field-group" style="min-width: 140px;">
+            <label for="select-audit-filter">篩選項目</label>
+            <select id="select-audit-filter" class="carbon-select" onchange="renderAuditFeed()">
+              <option value="all">全部異常與提醒</option>
+              <option value="error">僅顯示違規項目</option>
+              <option value="warn">僅顯示提醒／核定項</option>
+            </select>
+          </div>
+        </div>
+        <div class="audit-feed" id="audit-feed"></div>
+      </div>
+
+      <div class="chart-box">
+        <div class="section-head" style="margin-bottom: var(--space-md);">
+          <div>
+            <h2 class="section-title">員警<strong>週工時與動靜勤務分佈</strong></h2>
+            <span class="mono-label-zh">單位：小時（動態：巡邏／臨檢／查察；靜態：值班／守望／備勤）</span>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="workload-chart" aria-label="各員警週工時與動靜勤務堆疊長條圖"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Roster Management & Regulatory Quick Reference -->
+    <section class="bottom-grid" aria-label="人員名冊管理與法規標準對照">
+      <div class="layer-panel">
+        <div class="section-head">
+          <div>
+            <span class="mono-label">UNIT ROSTER POOL</span>
+            <h3 class="section-title">分駐所<strong>人員名冊調整</strong></h3>
+          </div>
+        </div>
+        <p style="margin: 0; font-size: 0.875rem; color: var(--on-surface-variant);">
+          目前名冊取材自「臺北市政府警察局模擬樣本 100 人結構清冊」。可從樣本庫增補員警至排班表，或移除不參與輪值人員。
+        </p>
+        <div class="toolbar-row" style="padding-top: 0;">
+          <div class="field-group" style="flex: 1;">
+            <label for="select-pool-officer">從臺北市模擬樣本庫加入員警</label>
+            <select id="select-pool-officer" class="carbon-select"></select>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="addOfficerFromPool()">
+            <span>加入排班表</span>
+            <i data-lucide="user-plus" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="layer-subpanel" id="active-roster-list"></div>
+      </div>
+
+      <div>
+        <div class="section-head" style="margin-bottom: var(--space-md);">
+          <div>
+            <span class="mono-label">REGULATORY BENCHMARKS</span>
+            <h3 class="section-title">現行勤休與勤務<strong>核心法規對照</strong></h3>
+          </div>
+        </div>
+        <table class="ref-table">
+          <thead>
+            <tr>
+              <th style="width: 22%;">規範項目</th>
+              <th style="width: 34%;">法定標準與上限</th>
+              <th>依據條文與審核重點</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>每日服勤與時段</strong></td>
+              <td class="mono-num">原則 8h／週 40h；最多 2 時段</td>
+              <td>《勤休要點》第3點：集中同一時段為原則，力求勞逸平均、動靜均勻。</td>
+            </tr>
+            <tr>
+              <td><strong>超時與每日上限</strong></td>
+              <td class="mono-num">一般 12h（急迫 14h）；月 ≤ 80h</td>
+              <td>《勤休要點》第4點：編排超時以 2h 為度，必要時延長 2h 須陳報分局長／所長核定。</td>
+            </tr>
+            <tr>
+              <td><strong>專案／特勤例外</strong></td>
+              <td class="mono-num">第5點 ≤ 16h；第6點不限但 ≤ 連3日</td>
+              <td>《勤休要點》第5、6點：刑案偵查、主管應變、重大車禍、特勤選舉等，月超時 ≤ 100h。</td>
+            </tr>
+            <tr>
+              <td><strong>更換班次休息</strong></td>
+              <td class="mono-num">一般 ≥ 11h；專案／值宿所 ≥ 8h</td>
+              <td>《勤休要點》第8點：自實際下班（含加班）起算至下次出勤；跨日連續班屬當日。</td>
+            </tr>
+            <tr>
+              <td><strong>每週輪休與日中休</strong></td>
+              <td class="mono-num">每週 2 日（可調 2週4日／4週8日）</td>
+              <td>《勤休要點》第7點：服勤日中至少連續 1h 休息且不計時；指定待命則計入服勤。</td>
+            </tr>
+            <tr>
+              <td><strong>深夜勤與勤前教育</strong></td>
+              <td class="mono-num">深夜勤（00–06）≤ 4h；睡眠連 8h</td>
+              <td>《警察勤務條例》第15、16條；《勤務審核作業規定》第11點嚴禁下班後參加勤前教育。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="footer-note">
+      <span>資料依據：內政部警政署《警察機關輪班輪休人員勤休實施要點》（112年9月1日生效）、《警察勤務條例》、《各級警察機關辦理勤務審核作業規定》、司法院釋字第785號解釋，及臺北市政府警察局模擬樣本 100 人結構清冊。</span>
+      <span class="mono-label">OFFLINE SANDBOX · STATE SYNC ENABLED</span>
+    </footer>
+  </main>
+
+  <api-shim></api-shim>
+  <script>
+    /* =========================================================================
+       1. Reference Datasets & Regulatory Constants
+       ========================================================================= */
+    const DAYS = [`週一`, `週二`, `週三`, `週四`, `週五`, `週六`, `週日`];
+
+    const DUTY_TYPES = [
+      { id: `patrol`,   label: `巡邏`,     category: `dynamic`, chipClass: `duty-chip--patrol`,   colorVar: `--duty-patrol` },
+      { id: `inspect`,  label: `臨檢`,     category: `dynamic`, chipClass: `duty-chip--inspect`,  colorVar: `--duty-inspect` },
+      { id: `beat`,     label: `勤區查察`, category: `dynamic`, chipClass: `duty-chip--beat`,     colorVar: `--duty-beat` },
+      { id: `watch`,    label: `守望`,     category: `static`,  chipClass: `duty-chip--watch`,    colorVar: `--duty-watch` },
+      { id: `desk`,     label: `值班`,     category: `static`,  chipClass: `duty-chip--desk`,     colorVar: `--duty-desk` },
+      { id: `standby`,  label: `備勤`,     category: `static`,  chipClass: `duty-chip--standby`,  colorVar: `--duty-standby` },
+      { id: `briefing`, label: `勤前教育`, category: `static`,  chipClass: `duty-chip--briefing`, colorVar: `--duty-briefing` },
+      { id: `break`,    label: `日中休息`, category: `rest`,    chipClass: `duty-chip--break`,    colorVar: `--duty-break-bg` }
+    ];
+
+    /* Grounded in 臺北市警察局模擬樣本100人結構清冊.csv */
+    const TAIPEI_SAMPLE_POOL = [
+      { id: `034`, name: `朱家瑋`, rank: `所長`,   grade: `警正`, age: 35, years: 12 },
+      { id: `036`, name: `游志明`, rank: `巡佐`,   grade: `警佐`, age: 36, years: 13 },
+      { id: `041`, name: `盧建宇`, rank: `巡佐`,   grade: `警佐`, age: 38, years: 15 },
+      { id: `001`, name: `陳冠宇`, rank: `警員`,   grade: `警佐`, age: 22, years: 1 },
+      { id: `002`, name: `林柏翰`, rank: `警員`,   grade: `警佐`, age: 23, years: 2 },
+      { id: `003`, name: `黃子軒`, rank: `警員`,   grade: `警佐`, age: 24, years: 2 },
+      { id: `019`, name: `林佳穎`, rank: `警員`,   grade: `警佐`, age: 24, years: 2 },
+      { id: `020`, name: `陳怡君`, rank: `警員`,   grade: `警佐`, age: 26, years: 4 },
+      { id: `015`, name: `洪瑋廷`, rank: `巡官`,   grade: `警正`, age: 29, years: 6 },
+      { id: `021`, name: `張雅婷`, rank: `巡官`,   grade: `警正`, age: 28, years: 5 },
+      { id: `025`, name: `徐銘鴻`, rank: `偵查佐`, grade: `警佐`, age: 31, years: 8 },
+      { id: `046`, name: `李佩珊`, rank: `警員`,   grade: `警佐`, age: 31, years: 8 },
+      { id: `004`, name: `張家豪`, rank: `警員`,   grade: `警佐`, age: 24, years: 3 },
+      { id: `005`, name: `李承翰`, rank: `警員`,   grade: `警佐`, age: 25, years: 3 },
+      { id: `007`, name: `吳宗翰`, rank: `警員`,   grade: `警佐`, age: 26, years: 4 },
+      { id: `022`, name: `黃思涵`, rank: `警員`,   grade: `警佐`, age: 29, years: 6 },
+      { id: `048`, name: `吳欣怡`, rank: `偵查佐`, grade: `警佐`, age: 34, years: 11 },
+      { id: `053`, name: `鄭明憲`, rank: `巡佐`,   grade: `警佐`, age: 40, years: 18 }
+    ];
+
+    const SHIFT_TEMPLATES = {
+      day8: [
+        { startMin: 480, endMin: 600, type: `beat` },
+        { startMin: 600, endMin: 720, type: `patrol` },
+        { startMin: 720, endMin: 780, type: `break` },
+        { startMin: 780, endMin: 900, type: `desk` },
+        { startMin: 900, endMin: 1020, type: `watch` }
+      ],
+      swing8: [
+        { startMin: 840, endMin: 960, type: `desk` },
+        { startMin: 960, endMin: 1080, type: `patrol` },
+        { startMin: 1080, endMin: 1140, type: `break` },
+        { startMin: 1140, endMin: 1260, type: `inspect` },
+        { startMin: 1260, endMin: 1380, type: `standby` }
+      ],
+      swing8b: [
+        { startMin: 840, endMin: 1020, type: `patrol` },
+        { startMin: 1020, endMin: 1080, type: `break` },
+        { startMin: 1080, endMin: 1260, type: `desk` },
+        { startMin: 1260, endMin: 1380, type: `watch` }
+      ],
+      afternoon8: [
+        { startMin: 720, endMin: 960, type: `patrol` },
+        { startMin: 960, endMin: 1020, type: `break` },
+        { startMin: 1020, endMin: 1140, type: `inspect` },
+        { startMin: 1140, endMin: 1260, type: `desk` }
+      ],
+      early8: [
+        { startMin: 300, endMin: 420, type: `watch` },
+        { startMin: 420, endMin: 540, type: `patrol` },
+        { startMin: 540, endMin: 600, type: `break` },
+        { startMin: 600, endMin: 720, type: `beat` },
+        { startMin: 720, endMin: 840, type: `desk` }
+      ],
+      midnight8: [
+        { startMin: 1200, endMin: 1320, type: `patrol` },
+        { startMin: 1320, endMin: 1560, type: `inspect` },
+        { startMin: 1560, endMin: 1620, type: `break` },
+        { startMin: 1620, endMin: 1740, type: `standby` }
+      ],
+      ot10: [
+        { startMin: 480, endMin: 600, type: `beat` },
+        { startMin: 600, endMin: 720, type: `patrol` },
+        { startMin: 720, endMin: 780, type: `break` },
+        { startMin: 780, endMin: 960, type: `desk` },
+        { startMin: 960, endMin: 1140, type: `inspect` }
+      ],
+      split8: [
+        { startMin: 360, endMin: 600, type: `patrol` },
+        { startMin: 960, endMin: 1200, type: `inspect` }
+      ]
+    };
+
+    function cloneSegs(segs) {
+      return segs.map(function (s) {
+        return { startMin: s.startMin, endMin: s.endMin, type: s.type };
+      });
+    }
+
+    function makeRestDay() {
+      return { status: `rest`, segments: [] };
+    }
+
+    function makeDutyDay(templateKey) {
+      return { status: `duty`, segments: cloneSegs(SHIFT_TEMPLATES[templateKey] || SHIFT_TEMPLATES.day8) };
+    }
+
+    /* Build Preset Schedules */
+    function buildPresetState(presetKey) {
+      const baseOfficers = TAIPEI_SAMPLE_POOL.slice(0, 8).map(function (o) {
+        return Object.assign({}, o);
+      });
+
+      const schedule = {};
+      if (presetKey === `blank`) {
+        baseOfficers.forEach(function (o) {
+          schedule[o.id] = [
+            makeRestDay(), makeRestDay(), makeRestDay(), makeRestDay(),
+            makeRestDay(), makeRestDay(), makeRestDay()
+          ];
+        });
+        return { officers: baseOfficers, schedule: schedule };
+      }
+
+      if (presetKey === `compliant`) {
+        schedule[`034`] = [
+          makeDutyDay(`day8`), makeDutyDay(`day8`), makeDutyDay(`day8`),
+          makeDutyDay(`day8`), makeDutyDay(`day8`), makeRestDay(), makeRestDay()
+        ];
+        schedule[`036`] = [
+          makeRestDay(), makeDutyDay(`day8`), makeDutyDay(`early8`),
+          makeDutyDay(`early8`), makeDutyDay(`swing8`), makeDutyDay(`swing8`), makeRestDay()
+        ];
+        schedule[`041`] = [
+          makeDutyDay(`swing8`), makeRestDay(), makeRestDay(),
+          makeDutyDay(`early8`), makeDutyDay(`early8`), makeDutyDay(`early8`), makeDutyDay(`swing8`)
+        ];
+        schedule[`001`] = [
+          makeRestDay(), makeRestDay(), makeDutyDay(`ot10`),
+          makeDutyDay(`swing8`), makeDutyDay(`swing8b`), makeDutyDay(`midnight8`), makeDutyDay(`midnight8`)
+        ];
+        schedule[`002`] = [
+          makeDutyDay(`midnight8`), makeDutyDay(`midnight8`), makeRestDay(),
+          makeRestDay(), makeDutyDay(`early8`), makeDutyDay(`early8`), makeDutyDay(`early8`)
+        ];
+        schedule[`003`] = [
+          makeDutyDay(`swing8b`), makeDutyDay(`midnight8`), makeDutyDay(`midnight8`),
+          makeRestDay(), makeRestDay(), makeDutyDay(`ot10`), makeDutyDay(`swing8b`)
+        ];
+        schedule[`019`] = [
+          makeDutyDay(`early8`), makeDutyDay(`early8`), makeDutyDay(`midnight8`),
+          makeDutyDay(`midnight8`), makeRestDay(), makeRestDay(), makeDutyDay(`early8`)
+        ];
+        schedule[`020`] = [
+          makeRestDay(), makeDutyDay(`afternoon8`), makeDutyDay(`afternoon8`),
+          makeDutyDay(`swing8b`), makeDutyDay(`midnight8`), makeRestDay(), makeDutyDay(`day8`)
+        ];
+        return { officers: baseOfficers, schedule: schedule };
+      }
+
+      /* Stress test preset with deliberate realistic compliance pitfalls */
+      schedule[`034`] = [
+        makeDutyDay(`ot10`), makeDutyDay(`ot10`),
+        {
+          status: `duty`,
+          segments: [
+            { startMin: 480, endMin: 720, type: `beat` },
+            { startMin: 720, endMin: 780, type: `break` },
+            { startMin: 780, endMin: 1140, type: `patrol` },
+            { startMin: 1140, endMin: 1320, type: `standby` } /* 13h -> >12h emergency */
+          ]
+        },
+        makeDutyDay(`day8`), makeDutyDay(`day8`), makeRestDay(), makeRestDay()
+      ];
+      schedule[`036`] = [
+        makeRestDay(), makeDutyDay(`swing8`),
+        makeDutyDay(`day8`), /* Violation: 23:00 -> 08:00 = 9h (<11h changeover!) */
+        makeDutyDay(`day8`), makeDutyDay(`swing8`), makeDutyDay(`swing8`), makeRestDay()
+      ];
+      schedule[`041`] = [
+        makeDutyDay(`swing8`), makeRestDay(), makeDutyDay(`early8`),
+        makeDutyDay(`early8`), makeDutyDay(`early8`), makeDutyDay(`swing8`),
+        makeDutyDay(`swing8`) /* Violation: Only 1 rest day! */
+      ];
+      schedule[`001`] = [
+        makeRestDay(), makeRestDay(),
+        {
+          status: `duty`,
+          segments: [
+            { startMin: 0, endMin: 360, type: `patrol` } /* 6h midnight > 4h! & 0 break */,
+            { startMin: 420, endMin: 600, type: `desk` }
+          ]
+        },
+        makeDutyDay(`swing8`), makeDutyDay(`swing8`), makeDutyDay(`midnight8`), makeDutyDay(`midnight8`)
+      ];
+      schedule[`002`] = [
+        makeDutyDay(`midnight8`), makeDutyDay(`midnight8`), makeRestDay(), makeRestDay(),
+        {
+          status: `duty`,
+          segments: [
+            { startMin: 360, endMin: 540, type: `patrol` },
+            { startMin: 720, endMin: 900, type: `watch` },
+            { startMin: 1080, endMin: 1260, type: `inspect` } /* 3 split segments (>2 limit!) */
+          ]
+        },
+        makeDutyDay(`early8`), makeDutyDay(`early8`)
+      ];
+      schedule[`003`] = [
+        makeDutyDay(`swing8`), makeDutyDay(`midnight8`), makeDutyDay(`midnight8`),
+        makeRestDay(), makeRestDay(), makeDutyDay(`ot10`), makeDutyDay(`swing8`)
+      ];
+      schedule[`019`] = [
+        makeDutyDay(`early8`), makeDutyDay(`early8`),
+        {
+          status: `duty`,
+          segments: [
+            { startMin: 480, endMin: 960, type: `patrol` }, /* 8h continuous without 1h break */
+            { startMin: 1080, endMin: 1110, type: `briefing` } /* Off-duty briefing violation */
+          ]
+        },
+        makeDutyDay(`midnight8`), makeRestDay(), makeRestDay(), makeDutyDay(`early8`)
+      ];
+      schedule[`020`] = [
+        makeDutyDay(`day8`), makeRestDay(), makeDutyDay(`day8`),
+        makeDutyDay(`day8`), makeDutyDay(`midnight8`), makeRestDay(), makeDutyDay(`day8`)
+      ];
+      return { officers: baseOfficers, schedule: schedule };
+    }
+
+    /* =========================================================================
+       2. Application State
+       ========================================================================= */
+    let appState = {
+      preset: `compliant`,
+      regime: `standard`,     /* 'standard' | 'special' | 'overnight' */
+      restMode: `weekly2`,    /* 'weekly2' | 'flex4w8' */
+      viewMode: `matrix`,     /* 'matrix' | 'gantt' */
+      selectedOfficerId: `001`,
+      selectedDay: 2,         /* 0..6 (週一..週日) */
+      ganttDay: 2,
+      officers: [],
+      schedule: {}
+    };
+
+    let workloadChart = null;
+    let lastAuditSummary = null;
+
+    /* =========================================================================
+       3. Compliance & Timing Engine
+       ========================================================================= */
+    function formatMin(min) {
+      const prefix = min >= 1440 ? `次` : ``;
+      const m = min % 1440;
+      const hh = String(Math.floor(m / 60)).padStart(2, `0`);
+      const mm = String(m % 60).padStart(2, `0`);
+      return prefix + hh + `:` + mm;
+    }
+
+    function getDutyTypeInfo(typeId) {
+      for (let i = 0; i < DUTY_TYPES.length; i++) {
+        if (DUTY_TYPES[i].id === typeId) return DUTY_TYPES[i];
+      }
+      return DUTY_TYPES[0];
+    }
+
+    function overlapMinutes(aStart, aEnd, bStart, bEnd) {
+      const s = Math.max(aStart, bStart);
+      const e = Math.min(aEnd, bEnd);
+      return e > s ? e - s : 0;
+    }
+
+    function getRegimeConfig(regime) {
+      if (regime === `special`) {
+        return {
+          label: `第5點 專案/刑偵/主管`,
+          dailySoftCap: 12,
+          dailyHardCap: 16,
+          monthlyOtCap: 100,
+          changeoverMin: 8
+        };
+      }
+      if (regime === `special6`) {
+        return {
+          label: `第6點 特勤/聚眾/選舉`,
+          dailySoftCap: 16,
+          dailyHardCap: 24,
+          monthlyOtCap: 100,
+          changeoverMin: 8
+        };
+      }
+      if (regime === `overnight`) {
+        return {
+          label: `第8點 值宿所勤務`,
+          dailySoftCap: 12,
+          dailyHardCap: 14,
+          monthlyOtCap: 80,
+          changeoverMin: 8
+        };
+      }
+      return {
+        label: `一般輪班制（要點第4點）`,
+        dailySoftCap: 12,
+        dailyHardCap: 14,
+        monthlyOtCap: 80,
+        changeoverMin: 11
+      };
+    }
+
+    /* Evaluate a single day's segments & metrics */
+    function analyzeDayRaw(dayObj) {
+      if (!dayObj || dayObj.status !== `duty` || !dayObj.segments || dayObj.segments.length === 0) {
+        return {
+          status: dayObj ? dayObj.status : `rest`,
+          dutyHours: 0,
+          dynamicHours: 0,
+          staticHours: 0,
+          midnightHours: 0,
+          maxBreakHours: 0,
+          segmentBlocks: 0,
+          firstStartMin: null,
+          lastEndMin: null,
+          hasOffDutyBriefing: false,
+          uniqueDutyTypes: []
+        };
+      }
+
+      const sorted = dayObj.segments.slice().sort(function (a, b) {
+        return a.startMin - b.startMin;
+      });
+
+      let dutyMin = 0;
+      let dynMin = 0;
+      let statMin = 0;
+      let midMin = 0;
+      let maxBreakMin = 0;
+      let firstStart = null;
+      let lastEnd = null;
+      const activeSegs = [];
+      const typeSet = [];
+
+      sorted.forEach(function (seg) {
+        const dur = Math.max(0, seg.endMin - seg.startMin);
+        if (dur <= 0) return;
+
+        if (seg.type === `break`) {
+          if (dur > maxBreakMin) maxBreakMin = dur;
+          return;
+        }
+
+        activeSegs.push(seg);
+        dutyMin += dur;
+        const info = getDutyTypeInfo(seg.type);
+        if (info.category === `dynamic`) dynMin += dur;
+        else statMin += dur;
+
+        if (typeSet.indexOf(seg.type) === -1) typeSet.push(seg.type);
+
+        /* Midnight 00:00–06:00 on Day d (0..360) and Day d+1 (1440..1800) */
+        midMin += overlapMinutes(seg.startMin, seg.endMin, 0, 360);
+        midMin += overlapMinutes(seg.startMin, seg.endMin, 1440, 1800);
+
+        if (firstStart === null || seg.startMin < firstStart) firstStart = seg.startMin;
+        if (lastEnd === null || seg.endMin > lastEnd) lastEnd = seg.endMin;
+      });
+
+      /* Group active segments into contiguous work blocks & measure gaps */
+      let blocks = 0;
+      let hasOffDutyBriefing = false;
+      if (activeSegs.length > 0) {
+        blocks = 1;
+        for (let i = 1; i < activeSegs.length; i++) {
+          const prev = activeSegs[i - 1];
+          const curr = activeSegs[i];
+          const gap = curr.startMin - prev.endMin;
+          if (gap > maxBreakMin) maxBreakMin = gap;
+          /* Treat >90 min gap (not just a 1h meal break) as a distinct work period */
+          if (gap > 90) {
+            blocks += 1;
+            if (curr.type === `briefing` && gap >= 60) {
+              hasOffDutyBriefing = true;
+            }
+          }
+        }
+        /* Also flag if the very last segment after a gap is briefing-only */
+        if (activeSegs.length > 1) {
+          const lastSeg = activeSegs[activeSegs.length - 1];
+          const beforeLast = activeSegs[activeSegs.length - 2];
+          if (lastSeg.type === `briefing` && (lastSeg.startMin - beforeLast.endMin) >= 60) {
+            hasOffDutyBriefing = true;
+          }
+        }
+      }
+
+      return {
+        status: `duty`,
+        dutyHours: +(dutyMin / 60).toFixed(2),
+        dynamicHours: +(dynMin / 60).toFixed(2),
+        staticHours: +(statMin / 60).toFixed(2),
+        midnightHours: +(midMin / 60).toFixed(2),
+        maxBreakHours: +(maxBreakMin / 60).toFixed(2),
+        segmentBlocks: blocks,
+        firstStartMin: firstStart,
+        lastEndMin: lastEnd,
+        hasOffDutyBriefing: hasOffDutyBriefing,
+        uniqueDutyTypes: typeSet
+      };
+    }
+
+    /* Full 7-day compliance audit across all officers */
+    function computeFullAudit() {
+      const cfg = getRegimeConfig(appState.regime);
+      const issues = [];
+      const officerSummaries = {};
+      const dayCellAudits = {};
+
+      let totalSquadHours = 0;
+      let totalSquadOvertime = 0;
+      let restCompliantOfficers = 0;
+      let minChangeoverAcrossSquad = null;
+      let errorCount = 0;
+      let warnCount = 0;
+
+      appState.officers.forEach(function (officer) {
+        const weekDays = appState.schedule[officer.id] || [];
+        const rawDays = [];
+        for (let d = 0; d < 7; d++) {
+          rawDays.push(analyzeDayRaw(weekDays[d]));
+        }
+
+        let offHours = 0;
+        let offDyn = 0;
+        let offStat = 0;
+        let offOt = 0;
+        let offRestDays = 0;
+        let offErr = 0;
+        let offWarn = 0;
+        let consecutiveOver16 = 0;
+
+        for (let d = 0; d < 7; d++) {
+          const raw = rawDays[d];
+          const cellRules = [];
+          let cellSeverity = `ok`; /* 'ok' | 'warn' | 'err' */
+
+          if (raw.status !== `duty`) {
+            consecutiveOver16 = 0;
+            if (raw.status === `rest`) offRestDays += 1;
+            cellRules.push({
+              severity: `ok`,
+              text: raw.status === `rest` ? `輪休（全日），未編排勤務` : `補休／公假`,
+              clause: `《勤休要點》第7點`
+            });
+            dayCellAudits[officer.id + `-` + d] = {
+              raw: raw,
+              prevGapH: null,
+              nextGapH: null,
+              severity: `ok`,
+              rules: cellRules
+            };
+            continue;
+          }
+
+          offHours += raw.dutyHours;
+          offDyn += raw.dynamicHours;
+          offStat += raw.staticHours;
+          if (raw.dutyHours > 8) {
+            offOt += +(raw.dutyHours - 8).toFixed(2);
+          }
+          if (raw.dutyHours > 16) {
+            consecutiveOver16 += 1;
+          } else {
+            consecutiveOver16 = 0;
+          }
+
+          /* 1. Daily Hours Check */
+          if (appState.regime === `special6`) {
+            if (consecutiveOver16 > 3) {
+              cellRules.push({
+                severity: `err`,
+                text: `超過16小時勤務已連續達 ` + consecutiveOver16 + ` 日（不得連續超過 3 日）`,
+                clause: `違反《勤休要點》第6點`
+              });
+            } else if (raw.dutyHours > 16) {
+              cellRules.push({
+                severity: `warn`,
+                text: `特勤專案延長達 ` + raw.dutyHours + ` 小時（第` + consecutiveOver16 + `/3連續日）`,
+                clause: `《勤休要點》第6點（不得連續超過3日）`
+              });
+            } else if (raw.dutyHours > 8) {
+              cellRules.push({
+                severity: `ok`,
+                text: `每日服勤 ` + raw.dutyHours + ` 小時（符合第6點規範）`,
+                clause: `《勤休要點》第6點`
+              });
+            } else {
+              cellRules.push({
+                severity: `ok`,
+                text: `每日服勤 ` + raw.dutyHours + ` 小時（符合8小時原則）`,
+                clause: `《勤休要點》第3點`
+              });
+            }
+          } else if (raw.dutyHours > cfg.dailyHardCap) {
+            cellRules.push({
+              severity: `err`,
+              text: `當日服勤 ` + raw.dutyHours + ` 小時，超過上限 ` + cfg.dailyHardCap + ` 小時`,
+              clause: appState.regime === `special` ? `違反《勤休要點》第5點（上限16h）` : `違反《勤休要點》第4點（一般上限12h／急迫14h）`
+            });
+          } else if (raw.dutyHours > cfg.dailySoftCap) {
+            cellRules.push({
+              severity: `warn`,
+              text: `當日服勤 ` + raw.dutyHours + ` 小時（超過12小時，僅限緊急案件／第5點專案）`,
+              clause: `《勤休要點》第4、5點`
+            });
+          } else if (raw.dutyHours > 10) {
+            cellRules.push({
+              severity: `warn`,
+              text: `超時服勤 ` + +(raw.dutyHours - 8).toFixed(1) + ` 小時（超過2小時，須陳報核定）`,
+              clause: `《勤休要點》第4點（必要時延長2h應陳報核定）`
+            });
+          } else if (raw.dutyHours > 8) {
+            cellRules.push({
+              severity: `ok`,
+              text: `含超時服勤 ` + +(raw.dutyHours - 8).toFixed(1) + ` 小時（符合2小時原則）`,
+              clause: `《勤休要點》第4點`
+            });
+          } else {
+            cellRules.push({
+              severity: `ok`,
+              text: `每日服勤 ` + raw.dutyHours + ` 小時（符合8小時原則）`,
+              clause: `《勤休要點》第3點`
+            });
+          }
+
+          /* 2. Segments Limit (<= 2) */
+          if (raw.segmentBlocks > 2) {
+            cellRules.push({
+              severity: `err`,
+              text: `當日拆分為 ` + raw.segmentBlocks + ` 個時段（最多以編排 2 時段為限）`,
+              clause: `違反《勤休要點》第3點`
+            });
+          } else {
+            cellRules.push({
+              severity: `ok`,
+              text: `編排 ` + raw.segmentBlocks + ` 個工作時段（符合最多2時段）`,
+              clause: `《勤休要點》第3點`
+            });
+          }
+
+          /* 3. Mid-day Continuous Rest >= 1h (when working >= 6h) */
+          if (raw.dutyHours >= 6 && raw.maxBreakHours < 1) {
+            cellRules.push({
+              severity: `warn`,
+              text: `服勤日中未調配至少連續 1 小時休息（目前 ` + raw.maxBreakHours + `h）`,
+              clause: `《勤休要點》第7點（應至少連休1小時且不計服勤時數）`
+            });
+          } else if (raw.dutyHours >= 6) {
+            cellRules.push({
+              severity: `ok`,
+              text: `日中連續休息 ` + raw.maxBreakHours + ` 小時（不計入服勤時數）`,
+              clause: `《勤休要點》第7點`
+            });
+          }
+
+          /* 4. Midnight Duty <= 4h */
+          if (raw.midnightHours > 4) {
+            cellRules.push({
+              severity: `err`,
+              text: `深夜勤（00:00–06:00）達 ` + raw.midnightHours + ` 小時，超過 4 小時上限`,
+              clause: `違反《警察勤務條例》第16條（深夜勤以不超過4小時為度）`
+            });
+          } else if (raw.midnightHours > 0) {
+            cellRules.push({
+              severity: `ok`,
+              text: `深夜勤 ` + raw.midnightHours + ` 小時（符合不超過4小時原則）`,
+              clause: `《警察勤務條例》第16條`
+            });
+          }
+
+          /* 5. Off-duty Briefing */
+          if (raw.hasOffDutyBriefing) {
+            cellRules.push({
+              severity: `err`,
+              text: `偵測於下班／休息後單獨編排勤前教育`,
+              clause: `違反《各級警察機關辦理勤務審核作業規定》第11點`
+            });
+          }
+
+          /* 6. Changeover Rest Time from previous duty day */
+          let prevGapH = null;
+          if (raw.firstStartMin !== null) {
+            for (let pd = d - 1; pd >= 0; pd--) {
+              if (rawDays[pd].status === `duty` && rawDays[pd].lastEndMin !== null) {
+                const gapMin = (d * 1440 + raw.firstStartMin) - (pd * 1440 + rawDays[pd].lastEndMin);
+                prevGapH = +(gapMin / 60).toFixed(1);
+                break;
+              }
+            }
+          }
+          if (prevGapH !== null) {
+            if (minChangeoverAcrossSquad === null || prevGapH < minChangeoverAcrossSquad) {
+              minChangeoverAcrossSquad = prevGapH;
+            }
+            if (prevGapH < cfg.changeoverMin) {
+              cellRules.push({
+                severity: `err`,
+                text: `與前班結束間隔僅 ` + prevGapH + ` 小時（須至少連續 ` + cfg.changeoverMin + ` 小時）`,
+                clause: `違反《勤休要點》第8點（更換班次休息時間）`
+              });
+            } else {
+              cellRules.push({
+                severity: `ok`,
+                text: `更換班次連續休息 ` + prevGapH + ` 小時（≥ ` + cfg.changeoverMin + `h 達標）`,
+                clause: `《勤休要點》第8點`
+              });
+            }
+          }
+
+          /* Next day gap (for display in Inspector) */
+          let nextGapH = null;
+          if (raw.lastEndMin !== null) {
+            for (let nd = d + 1; nd < 7; nd++) {
+              if (rawDays[nd].status === `duty` && rawDays[nd].firstStartMin !== null) {
+                const gapMin = (nd * 1440 + rawDays[nd].firstStartMin) - (d * 1440 + raw.lastEndMin);
+                nextGapH = +(gapMin / 60).toFixed(1);
+                break;
+              }
+            }
+          }
+
+          cellRules.forEach(function (r) {
+            if (r.severity === `err`) {
+              cellSeverity = `err`;
+              offErr += 1;
+              errorCount += 1;
+              issues.push({
+                severity: `err`,
+                officerId: officer.id,
+                officerName: officer.name,
+                rank: officer.rank,
+                day: d,
+                text: r.text,
+                clause: r.clause
+              });
+            } else if (r.severity === `warn`) {
+              if (cellSeverity !== `err`) cellSeverity = `warn`;
+              offWarn += 1;
+              warnCount += 1;
+              issues.push({
+                severity: `warn`,
+                officerId: officer.id,
+                officerName: officer.name,
+                rank: officer.rank,
+                day: d,
+                text: r.text,
+                clause: r.clause
+              });
+            }
+          });
+
+          dayCellAudits[officer.id + `-` + d] = {
+            raw: raw,
+            prevGapH: prevGapH,
+            nextGapH: nextGapH,
+            severity: cellSeverity,
+            rules: cellRules
+          };
+        }
+
+        /* Weekly Rest Check (要點第7點) */
+        const hasAnyDuty = offHours > 0;
+        if (hasAnyDuty && offRestDays < 2) {
+          if (appState.restMode === `weekly2`) {
+            offErr += 1;
+            errorCount += 1;
+            issues.push({
+              severity: `err`,
+              officerId: officer.id,
+              officerName: officer.name,
+              rank: officer.rank,
+              day: 6,
+              text: `本週僅排定 ` + offRestDays + ` 日輪休（每週應有 2 日休息）`,
+              clause: `違反《勤休要點》第7點`
+            });
+          } else {
+            offWarn += 1;
+            warnCount += 1;
+            issues.push({
+              severity: `warn`,
+              officerId: officer.id,
+              officerName: officer.name,
+              rank: officer.rank,
+              day: 6,
+              text: `彈性輪休調整：本週排 ` + offRestDays + ` 日休，須於2週內補滿4日或4週內補滿8日`,
+              clause: `《勤休要點》第7點`
+            });
+          }
+        } else if (offRestDays >= 2) {
+          restCompliantOfficers += 1;
+        }
+
+        /* Monthly Overtime Pace Check */
+        const projectedMonthOt = +(offOt * 4.33).toFixed(1);
+        if (projectedMonthOt > cfg.monthlyOtCap) {
+          offErr += 1;
+          errorCount += 1;
+          issues.push({
+            severity: `err`,
+            officerId: officer.id,
+            officerName: officer.name,
+            rank: officer.rank,
+            day: 0,
+            text: `本週超時 ` + offOt + `h（推估月累計 ` + projectedMonthOt + `h，逾 ` + cfg.monthlyOtCap + `h 上限）`,
+            clause: `《勤休要點》第4、5點`
+          });
+        }
+
+        totalSquadHours += offHours;
+        totalSquadOvertime += offOt;
+
+        officerSummaries[officer.id] = {
+          totalHours: +offHours.toFixed(1),
+          dynamicHours: +offDyn.toFixed(1),
+          staticHours: +offStat.toFixed(1),
+          overtimeHours: +offOt.toFixed(1),
+          restDays: offRestDays,
+          errCount: offErr,
+          warnCount: offWarn
+        };
+      });
+
+      return {
+        cfg: cfg,
+        issues: issues,
+        officerSummaries: officerSummaries,
+        dayCellAudits: dayCellAudits,
+        totalSquadHours: +totalSquadHours.toFixed(1),
+        totalSquadOvertime: +totalSquadOvertime.toFixed(1),
+        restCompliantOfficers: restCompliantOfficers,
+        minChangeoverAcrossSquad: minChangeoverAcrossSquad,
+        errorCount: errorCount,
+        warnCount: warnCount
+      };
+    }
+
+    /* =========================================================================
+       4. Rendering Functions
+       ========================================================================= */
+    function renderAll() {
+      lastAuditSummary = computeFullAudit();
+      renderHeaderBadges();
+      renderKpis();
+      renderMatrix();
+      renderGantt();
+      renderEditor();
+      renderInspector();
+      renderAuditFeed();
+      renderWorkloadChart();
+      renderRosterPoolManager();
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+    }
+
+    function renderHeaderBadges() {
+      const cfg = getRegimeConfig(appState.regime);
+      const badge = document.getElementById(`badge-regime-label`);
+      if (badge) badge.textContent = cfg.label;
+    }
+
+    function renderKpis() {
+      const s = lastAuditSummary;
+      const nOff = appState.officers.length || 1;
+
+      const verdictCard = document.getElementById(`kpi-card-verdict`);
+      const verdictVal = document.getElementById(`kpi-verdict-val`);
+      const verdictSub = document.getElementById(`kpi-verdict-sub`);
+      const strip = document.getElementById(`global-status-strip`);
+      const stripText = document.getElementById(`global-status-text`);
+      const stripMeta = document.getElementById(`global-status-meta`);
+
+      if (verdictCard && verdictVal && verdictSub) {
+        verdictCard.classList.remove(`kpi-tile--key`, `kpi-tile--ok`, `kpi-tile--err`);
+        verdictVal.classList.remove(`kpi-val--ok`, `kpi-val--err`, `kpi-val--warn`);
+
+        if (s.errorCount === 0 && s.warnCount === 0) {
+          verdictCard.classList.add(`kpi-tile--ok`);
+          verdictVal.classList.add(`kpi-val--ok`);
+          verdictVal.textContent = `100% 合規`;
+          verdictSub.textContent = `0 項違規 · 0 項提醒`;
+        } else if (s.errorCount > 0) {
+          verdictCard.classList.add(`kpi-tile--err`);
+          verdictVal.classList.add(`kpi-val--err`);
+          verdictVal.textContent = s.errorCount + ` 項違規`;
+          verdictSub.textContent = `另有 ` + s.warnCount + ` 項核定／提醒事項`;
+        } else {
+          verdictCard.classList.add(`kpi-tile--key`);
+          verdictVal.classList.add(`kpi-val--warn`);
+          verdictVal.textContent = `0 違規 / ` + s.warnCount + ` 提醒`;
+          verdictSub.textContent = `含須陳報核定或日中休息提醒`;
+        }
+      }
+
+      if (strip && stripText && stripMeta) {
+        strip.classList.remove(`status-strip--ok`, `status-strip--warn`, `status-strip--err`);
+        if (s.errorCount > 0) {
+          strip.classList.add(`status-strip--err`);
+          stripText.textContent = `檢核發現 ` + s.errorCount + ` 項違反勤休規定（如換班不足、深夜勤逾4小時或輪休不足），請點擊下方清單或紅線班格修正。`;
+        } else if (s.warnCount > 0) {
+          strip.classList.add(`status-strip--warn`);
+          stripText.textContent = `無重大違規，但有 ` + s.warnCount + ` 項提醒（如延長超時須陳報核定或日中休息建議）。`;
+        } else {
+          strip.classList.add(`status-strip--ok`);
+          stripText.textContent = `全隊班表完全符合《警察機關輪班輪休人員勤休實施要點》與《警察勤務條例》標準。`;
+        }
+        stripMeta.textContent = appState.officers.length + ` 名員警 · 7 日`;
+      }
+
+      const hoursVal = document.getElementById(`kpi-hours-val`);
+      const hoursSub = document.getElementById(`kpi-hours-sub`);
+      if (hoursVal && hoursSub) {
+        const avgH = (s.totalSquadHours / nOff).toFixed(1);
+        hoursVal.textContent = s.totalSquadHours + ` hr`;
+        hoursSub.textContent = `人均 ` + avgH + ` hr／週（原則 40.0 hr）`;
+      }
+
+      const otVal = document.getElementById(`kpi-overtime-val`);
+      const otSub = document.getElementById(`kpi-overtime-sub`);
+      if (otVal && otSub) {
+        const avgOt = (s.totalSquadOvertime / nOff).toFixed(1);
+        const estMonth = (avgOt * 4.33).toFixed(1);
+        otVal.textContent = s.totalSquadOvertime + ` hr`;
+        otSub.textContent = `人均月推估 ` + estMonth + ` hr（上限 ` + s.cfg.monthlyOtCap + ` hr）`;
+      }
+
+      const restVal = document.getElementById(`kpi-rest-val`);
+      const restSub = document.getElementById(`kpi-rest-sub`);
+      if (restVal && restSub) {
+        restVal.textContent = s.restCompliantOfficers + ` / ` + nOff + ` 人`;
+        const minGapText = s.minChangeoverAcrossSquad !== null ? s.minChangeoverAcrossSquad + ` hr` : `--`;
+        restSub.textContent = `全隊最低換班間隔：` + minGapText + `（門檻 ≥ ` + s.cfg.changeoverMin + ` hr）`;
+      }
+    }
+
+    function renderMatrix() {
+      const tbody = document.getElementById(`roster-tbody`);
+      if (!tbody) return;
+
+      let html = ``;
+      appState.officers.forEach(function (officer) {
+        const sum = lastAuditSummary.officerSummaries[officer.id] || {
+          totalHours: 0, overtimeHours: 0, restDays: 0, errCount: 0, warnCount: 0
+        };
+        const week = appState.schedule[officer.id] || [];
+
+        html += `<tr>`;
+        html += `<td class="officer-cell">
+          <div class="officer-name-row">
+            <span class="officer-name">${officer.name}</span>
+            <span class="tag-pill tag-pill--neutral">${officer.rank}</span>
+          </div>
+          <div class="officer-meta">編號 ${officer.id} · ${officer.grade} · 年資 ${officer.years} 年</div>
+        </td>`;
+
+        for (let d = 0; d < 7; d++) {
+          const audit = lastAuditSummary.dayCellAudits[officer.id + `-` + d];
+          const dayObj = week[d] || makeRestDay();
+          const isSelected = (appState.selectedOfficerId === officer.id && appState.selectedDay === d);
+
+          let cls = `cell-btn`;
+          if (dayObj.status !== `duty`) cls += ` cell-btn--rest`;
+          if (isSelected) cls += ` cell-btn--selected`;
+          if (audit && audit.severity === `err`) cls += ` cell-btn--err`;
+          else if (audit && audit.severity === `warn`) cls += ` cell-btn--warn`;
+
+          let topRight = ``;
+          if (audit && audit.severity === `err`) {
+            topRight = `<span class="cell-status-dot dot-err">違規</span>`;
+          } else if (audit && audit.severity === `warn`) {
+            topRight = `<span class="cell-status-dot dot-warn">提醒</span>`;
+          } else if (dayObj.status === `duty`) {
+            topRight = `<span class="cell-status-dot dot-ok">合規</span>`;
+          }
+
+          let inner = ``;
+          if (dayObj.status === `rest`) {
+            inner = `<div class="cell-top">
+              <span class="tag-pill tag-pill--ok">輪休</span>
+              ${topRight}
+            </div>
+            <span class="cell-time">全日休息</span>`;
+          } else if (dayObj.status === `leave`) {
+            inner = `<div class="cell-top">
+              <span class="tag-pill tag-pill--neutral">補休／假</span>
+              ${topRight}
+            </div>
+            <span class="cell-time">請假／補休</span>`;
+          } else {
+            const raw = audit.raw;
+            const timeText = raw.firstStartMin !== null ? (formatMin(raw.firstStartMin) + `–` + formatMin(raw.lastEndMin)) : `未設時段`;
+            let chips = ``;
+            raw.uniqueDutyTypes.slice(0, 3).forEach(function (tid) {
+              const info = getDutyTypeInfo(tid);
+              chips += `<span class="duty-chip ${info.chipClass}">${info.label}</span>`;
+            });
+            if (raw.uniqueDutyTypes.length > 3) {
+              chips += `<span class="duty-chip duty-chip--standby">+${raw.uniqueDutyTypes.length - 3}</span>`;
+            }
+
+            inner = `<div class="cell-top">
+              <span class="cell-hours">${raw.dutyHours}h</span>
+              ${topRight}
+            </div>
+            <div class="cell-time">${timeText}</div>
+            <div class="cell-chips">${chips}</div>`;
+          }
+
+          html += `<td class="day-cell">
+            <button type="button" class="${cls}" onclick="selectOfficerDay('${officer.id}', ${d})" aria-label="${officer.name} ${DAYS[d]} 班表">
+              ${inner}
+            </button>
+          </td>`;
+        }
+
+        const otText = sum.overtimeHours > 0 ? (`超時 ` + sum.overtimeHours + `h`) : `無超時`;
+        html += `<td class="summary-cell">
+          <div class="summary-hours">${sum.totalHours}h</div>
+          <div class="summary-sub">${otText}</div>
+          <div class="summary-sub">休 ${sum.restDays} 日</div>
+        </td>`;
+        html += `</tr>`;
+      });
+
+      tbody.innerHTML = html;
+    }
+
+    function renderGantt() {
+      const pillsEl = document.getElementById(`gantt-day-pills`);
+      const gridEl = document.getElementById(`gantt-grid`);
+      if (!pillsEl || !gridEl) return;
+
+      /* Day Pills */
+      let pillsHtml = ``;
+      for (let d = 0; d < 7; d++) {
+        const cls = appState.ganttDay === d ? `day-pill is-active` : `day-pill`;
+        pillsHtml += `<button type="button" class="${cls}" onclick="setGanttDay(${d})">${DAYS[d]}</button>`;
+      }
+      pillsEl.innerHTML = pillsHtml;
+
+      const d = appState.ganttDay;
+      const prevDay = d > 0 ? d - 1 : 6;
+
+      /* Axis header */
+      let html = `<div class="gantt-header">
+        <div class="gantt-label-col">人員／當日總工時</div>
+        <div class="gantt-hours-axis">`;
+      for (let h = 0; h < 24; h++) {
+        const midCls = h < 6 ? ` gantt-hour-tick--midnight` : ``;
+        html += `<div class="gantt-hour-tick${midCls}">${String(h).padStart(2, `0`)}</div>`;
+      }
+      html += `</div></div>`;
+
+      const hourlyCounts = new Array(24).fill(0);
+
+      appState.officers.forEach(function (officer) {
+        const week = appState.schedule[officer.id] || [];
+        const dayObj = week[d] || makeRestDay();
+        const prevObj = week[prevDay] || makeRestDay();
+        const audit = lastAuditSummary.dayCellAudits[officer.id + `-` + d];
+
+        let barsHtml = ``;
+        for (let h = 0; h < 24; h++) {
+          const midCls = h < 6 ? ` gantt-bg-cell--midnight` : ``;
+          barsHtml += `<div class="gantt-bg-cell${midCls}"></div>`;
+        }
+
+        /* Carryover segments from previous day (minutes > 1440) */
+        if (prevObj.status === `duty` && prevObj.segments) {
+          prevObj.segments.forEach(function (seg) {
+            if (seg.endMin > 1440 && seg.type !== `break`) {
+              const sMin = Math.max(0, seg.startMin - 1440);
+              const eMin = Math.min(1440, seg.endMin - 1440);
+              if (eMin > sMin) {
+                const leftPct = (sMin / 1440) * 100;
+                const widthPct = ((eMin - sMin) / 1440) * 100;
+                const info = getDutyTypeInfo(seg.type);
+                barsHtml += `<div class="gantt-bar gantt-bar--carry" style="left:${leftPct}%; width:${widthPct}%; background:var(${info.colorVar});" title="前日延續：${info.label} ${formatMin(seg.startMin)}–${formatMin(seg.endMin)}">延・${info.label}</div>`;
+                for (let h = Math.floor(sMin / 60); h < Math.ceil(eMin / 60); h++) {
+                  if (h >= 0 && h < 24) hourlyCounts[h] += 1;
+                }
+              }
+            }
+          });
+        }
+
+        /* Current day segments within 0..1440 */
+        if (dayObj.status === `duty` && dayObj.segments) {
+          dayObj.segments.forEach(function (seg) {
+            const sMin = Math.max(0, seg.startMin);
+            const eMin = Math.min(1440, seg.endMin);
+            if (eMin > sMin) {
+              const leftPct = (sMin / 1440) * 100;
+              const widthPct = ((eMin - sMin) / 1440) * 100;
+              const info = getDutyTypeInfo(seg.type);
+              const isBreak = seg.type === `break`;
+              const textColor = isBreak ? `color: var(--on-primary-container);` : ``;
+              barsHtml += `<div class="gantt-bar" style="left:${leftPct}%; width:${widthPct}%; background:var(${info.colorVar}); ${textColor}" title="${info.label} ${formatMin(seg.startMin)}–${formatMin(seg.endMin)}">${info.label}</div>`;
+              if (!isBreak) {
+                for (let h = Math.floor(sMin / 60); h < Math.ceil(eMin / 60); h++) {
+                  if (h >= 0 && h < 24) hourlyCounts[h] += 1;
+                }
+              }
+            }
+          });
+        }
+
+        const subStr = dayObj.status === `duty` ? (audit.raw.dutyHours + `h`) : (dayObj.status === `rest` ? `輪休` : `請假`);
+        html += `<div class="gantt-row">
+          <div class="gantt-label-col">
+            <strong style="font-size:0.875rem;">${officer.name}</strong>
+            <span class="mono-label">${officer.rank} · ${subStr}</span>
+          </div>
+          <div class="gantt-track" onclick="selectFromGantt('${officer.id}', ${d})" title="點擊編輯 ${officer.name} ${DAYS[d]}勤務">
+            ${barsHtml}
+          </div>
+        </div>`;
+      });
+
+      /* Hourly staffing coverage footer */
+      html += `<div class="gantt-coverage">
+        <div class="gantt-label-col">
+          <strong style="font-size:0.8125rem;">每小時線上警力</strong>
+          <span class="mono-label">不留空隙檢核</span>
+        </div>
+        <div class="gantt-coverage-cells">`;
+      for (let h = 0; h < 24; h++) {
+        const cnt = hourlyCounts[h];
+        const covCls = cnt === 0 ? `cov-cell cov-cell--zero` : (cnt === 1 ? `cov-cell cov-cell--low` : `cov-cell cov-cell--ok`);
+        html += `<div class="${covCls}" title="${h}:00–${h + 1}:00 線上警力 ${cnt} 人">${cnt}</div>`;
+      }
+      html += `</div></div>`;
+
+      gridEl.innerHTML = html;
+    }
+
+    function renderEditor() {
+      const officer = getSelectedOfficer();
+      if (!officer) return;
+
+      const d = appState.selectedDay;
+      const dayObj = getSelectedDayObj();
+
+      const titleEl = document.getElementById(`editor-title`);
+      if (titleEl) {
+        titleEl.innerHTML = `編輯勤務：<strong>${officer.name}</strong>（${officer.rank}）· ${DAYS[d]}`;
+      }
+
+      const btnDuty = document.getElementById(`btn-mode-duty`);
+      const btnRest = document.getElementById(`btn-mode-rest`);
+      const btnLeave = document.getElementById(`btn-mode-leave`);
+      [btnDuty, btnRest, btnLeave].forEach(function (b) {
+        if (!b) return;
+        b.classList.remove(`btn-primary`);
+        b.classList.add(`btn-ghost`);
+      });
+      if (dayObj.status === `duty` && btnDuty) {
+        btnDuty.classList.remove(`btn-ghost`);
+        btnDuty.classList.add(`btn-primary`);
+      } else if (dayObj.status === `rest` && btnRest) {
+        btnRest.classList.remove(`btn-ghost`);
+        btnRest.classList.add(`btn-primary`);
+      } else if (dayObj.status === `leave` && btnLeave) {
+        btnLeave.classList.remove(`btn-ghost`);
+        btnLeave.classList.add(`btn-primary`);
+      }
+
+      const dutyBody = document.getElementById(`editor-duty-body`);
+      const restBody = document.getElementById(`editor-rest-body`);
+      const restHead = document.getElementById(`editor-rest-heading`);
+      if (dutyBody && restBody) {
+        if (dayObj.status === `duty`) {
+          dutyBody.hidden = false;
+          restBody.hidden = true;
+        } else {
+          dutyBody.hidden = true;
+          restBody.hidden = false;
+          if (restHead) {
+            restHead.textContent = dayObj.status === `rest` ? `本日設定為「輪休（全日）」` : `本日設定為「補休／公假」`;
+          }
+        }
+      }
+
+      /* Render segment rows */
+      const segsEl = document.getElementById(`editor-segments`);
+      if (segsEl && dayObj.status === `duty`) {
+        if (!dayObj.segments || dayObj.segments.length === 0) {
+          segsEl.innerHTML = `<div class="layer-subpanel">尚未新增勤務時段，請點擊上方「一鍵套用常用班型」或「新增勤務時段」。</div>`;
+        } else {
+          let segHtml = ``;
+          dayObj.segments.forEach(function (seg, idx) {
+            const durH = +((seg.endMin - seg.startMin) / 60).toFixed(1);
+            segHtml += `<div class="segment-row">
+              <div class="field-group" style="min-width:0;">
+                <label for="seg-start-${idx}">開始時間</label>
+                <select id="seg-start-${idx}" class="carbon-select" onchange="updateSegment(${idx}, 'startMin', Number(this.value))">
+                  ${buildTimeOptions(0, 1410, seg.startMin)}
+                </select>
+              </div>
+              <div class="field-group" style="min-width:0;">
+                <label for="seg-end-${idx}">結束時間</label>
+                <select id="seg-end-${idx}" class="carbon-select" onchange="updateSegment(${idx}, 'endMin', Number(this.value))">
+                  ${buildTimeOptions(seg.startMin + 30, 1800, seg.endMin)}
+                </select>
+              </div>
+              <div class="field-group" style="min-width:0;">
+                <label for="seg-type-${idx}">勤務方式</label>
+                <select id="seg-type-${idx}" class="carbon-select" onchange="updateSegment(${idx}, 'type', this.value)">
+                  ${buildDutyTypeOptions(seg.type)}
+                </select>
+              </div>
+              <div class="segment-dur">${durH} hr</div>
+              <button type="button" class="btn btn-sm btn-danger-ghost" onclick="removeSegment(${idx})" aria-label="刪除此時段">
+                <i data-lucide="trash-2" aria-hidden="true"></i>
+              </button>
+            </div>`;
+          });
+          segsEl.innerHTML = segHtml;
+        }
+      }
+
+      /* Render Copy-to-days checkboxes */
+      const copyEl = document.getElementById(`copy-days-checks`);
+      if (copyEl) {
+        let cHtml = ``;
+        for (let i = 0; i < 7; i++) {
+          if (i === d) continue;
+          cHtml += `<label class="day-check-label">
+            <input type="checkbox" class="copy-day-cb" value="${i}">
+            <span>${DAYS[i]}</span>
+          </label>`;
+        }
+        copyEl.innerHTML = cHtml;
+      }
+    }
+
+    function buildTimeOptions(minVal, maxVal, selectedVal) {
+      let opts = ``;
+      for (let m = minVal; m <= maxVal; m += 30) {
+        const sel = m === selectedVal ? ` selected` : ``;
+        opts += `<option value="${m}"${sel}>${formatMin(m)}</option>`;
+      }
+      return opts;
+    }
+
+    function buildDutyTypeOptions(selectedType) {
+      let opts = ``;
+      DUTY_TYPES.forEach(function (t) {
+        const sel = t.id === selectedType ? ` selected` : ``;
+        opts += `<option value="${t.id}"${sel}>${t.label}</option>`;
+      });
+      return opts;
+    }
+
+    function renderInspector() {
+      const key = appState.selectedOfficerId + `-` + appState.selectedDay;
+      const audit = lastAuditSummary.dayCellAudits[key];
+      if (!audit) return;
+
+      const badge = document.getElementById(`inspector-badge`);
+      if (badge) {
+        badge.className = `tag-pill`;
+        if (audit.severity === `err`) {
+          badge.classList.add(`tag-pill--err`);
+          badge.textContent = `發現違規`;
+        } else if (audit.severity === `warn`) {
+          badge.classList.add(`tag-pill--warn`);
+          badge.textContent = `須核定／提醒`;
+        } else {
+          badge.classList.add(`tag-pill--ok`);
+          badge.textContent = `符合規範`;
+        }
+      }
+
+      const raw = audit.raw;
+      const elTotal = document.getElementById(`insp-total-h`);
+      const elMid = document.getElementById(`insp-midnight-h`);
+      const elBreak = document.getElementById(`insp-break-h`);
+      const elSegs = document.getElementById(`insp-segments-cnt`);
+      if (elTotal) elTotal.textContent = raw.status === `duty` ? raw.dutyHours + ` hr` : `0 hr`;
+      if (elMid) elMid.textContent = raw.status === `duty` ? raw.midnightHours + ` / 4.0 hr` : `--`;
+      if (elBreak) elBreak.textContent = raw.status === `duty` ? raw.maxBreakHours + ` hr` : `--`;
+      if (elSegs) elSegs.textContent = raw.status === `duty` ? raw.segmentBlocks + ` / 2 段` : `--`;
+
+      const prevEl = document.getElementById(`insp-prev-gap`);
+      const nextEl = document.getElementById(`insp-next-gap`);
+      const req = lastAuditSummary.cfg.changeoverMin;
+      if (prevEl) {
+        prevEl.textContent = audit.prevGapH !== null
+          ? (`前班間隔：` + audit.prevGapH + `h` + (audit.prevGapH < req ? ` (不足${req}h)` : ` (達標)`))
+          : `前班間隔：無前班／週初`;
+      }
+      if (nextEl) {
+        nextEl.textContent = audit.nextGapH !== null
+          ? (`次班間隔：` + audit.nextGapH + `h` + (audit.nextGapH < req ? ` (不足${req}h)` : ` (達標)`))
+          : `次班間隔：無次班／輪休`;
+      }
+
+      const listEl = document.getElementById(`insp-rule-list`);
+      if (listEl) {
+        let rHtml = ``;
+        audit.rules.forEach(function (r) {
+          const rCls = r.severity === `err` ? `rule-item--err` : (r.severity === `warn` ? `rule-item--warn` : `rule-item--ok`);
+          const icon = r.severity === `err` ? `x-circle` : (r.severity === `warn` ? `alert-triangle` : `check-circle-2`);
+          rHtml += `<div class="rule-item ${rCls}">
+            <i data-lucide="${icon}" style="width:16px;height:16px;flex-shrink:0;margin-top:2px;" aria-hidden="true"></i>
+            <div>
+              <div>${r.text}</div>
+              <span class="rule-clause">${r.clause}</span>
+            </div>
+          </div>`;
+        });
+        listEl.innerHTML = rHtml;
+      }
+    }
+
+    function renderAuditFeed() {
+      const feedEl = document.getElementById(`audit-feed`);
+      const filterEl = document.getElementById(`select-audit-filter`);
+      if (!feedEl) return;
+
+      const filterVal = filterEl ? filterEl.value : `all`;
+      const filtered = lastAuditSummary.issues.filter(function (it) {
+        if (filterVal === `error`) return it.severity === `err`;
+        if (filterVal === `warn`) return it.severity === `warn`;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        feedEl.innerHTML = `<div style="padding: var(--space-lg); text-align: left; color: var(--on-surface-variant);">
+          <strong style="color: var(--positive); display: block; margin-bottom: var(--space-xs);">目前無符合篩選條件之違規或提醒項目</strong>
+          <span>全隊七日班表均符合《警察機關輪班輪休人員勤休實施要點》規範；可嘗試切換上方「尖峰超時與違規偵測範例」觀察即時檢核功能。</span>
+        </div>`;
+        return;
+      }
+
+      let html = ``;
+      filtered.forEach(function (it) {
+        const tagCls = it.severity === `err` ? `tag-pill--err` : `tag-pill--warn`;
+        const tagTxt = it.severity === `err` ? `違規` : `提醒`;
+        html += `<div class="audit-row">
+          <span class="tag-pill ${tagCls}">${tagTxt}</span>
+          <div>
+            <strong>${it.officerName}（${it.rank}）· ${DAYS[it.day]}</strong>：${it.text}
+            <div class="mono-label">${it.clause}</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-ghost" onclick="jumpToIssue('${it.officerId}', ${it.day})">定位修正</button>
+        </div>`;
+      });
+      feedEl.innerHTML = html;
+    }
+
+    function renderWorkloadChart() {
+      const canvas = document.getElementById(`workload-chart`);
+      if (!canvas || typeof Chart === `undefined`) return;
+
+      const cs = getComputedStyle(document.documentElement);
+      const colorDyn = cs.getPropertyValue(`--data-1`).trim() || `#0f62fe`;
+      const colorStat = cs.getPropertyValue(`--data-3`).trim() || `#005d5d`;
+      const colorOt = cs.getPropertyValue(`--data-4`).trim() || `#9f1853`;
+      const gridColor = cs.getPropertyValue(`--outline-variant`).trim() || `#e0e0e0`;
+      const inkColor = cs.getPropertyValue(`--on-surface-variant`).trim() || `#525252`;
+
+      const labels = [];
+      const dynData = [];
+      const statData = [];
+      const otData = [];
+
+      appState.officers.forEach(function (o) {
+        const sum = lastAuditSummary.officerSummaries[o.id];
+        labels.push(o.name + ` (${o.rank})`);
+        const total = sum.totalHours;
+        const ot = sum.overtimeHours;
+        const base = Math.max(0, +(total - ot).toFixed(1));
+        const ratioDyn = total > 0 ? (sum.dynamicHours / total) : 0;
+        const baseDyn = +(base * ratioDyn).toFixed(1);
+        const baseStat = +(base - baseDyn).toFixed(1);
+        dynData.push(baseDyn);
+        statData.push(baseStat);
+        otData.push(ot);
+      });
+
+      if (workloadChart) {
+        workloadChart.destroy();
+      }
+
+      workloadChart = new Chart(canvas.getContext(`2d`), {
+        type: `bar`,
+        data: {
+          labels: labels,
+          datasets: [
+            { label: `動態勤務（巡邏/臨檢/查察）`, data: dynData, backgroundColor: colorDyn, barPercentage: 0.7 },
+            { label: `靜態勤務（值班/守望/備勤）`, data: statData, backgroundColor: colorStat, barPercentage: 0.7 },
+            { label: `超時服勤時數`, data: otData, backgroundColor: colorOt, barPercentage: 0.7 }
+          ]
+        },
+        options: {
+          indexAxis: `y`,
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: {
+              stacked: true,
+              grid: { color: gridColor },
+              ticks: { color: inkColor, font: { family: `IBM Plex Mono`, size: 11 } },
+              title: { display: true, text: `每週服勤時數（小時）`, color: inkColor }
+            },
+            y: {
+              stacked: true,
+              grid: { display: false },
+              ticks: { color: inkColor, font: { family: `Noto Sans TC`, size: 12 } }
+            }
+          },
+          plugins: {
+            legend: {
+              position: `top`,
+              align: `start`,
+              labels: { boxWidth: 12, boxHeight: 12, color: inkColor, font: { family: `Noto Sans TC`, size: 12 } }
+            }
+          }
+        }
+      });
+    }
+
+    function renderRosterPoolManager() {
+      const sel = document.getElementById(`select-pool-officer`);
+      const listEl = document.getElementById(`active-roster-list`);
+      if (!sel || !listEl) return;
+
+      const activeIds = appState.officers.map(function (o) { return o.id; });
+      const available = TAIPEI_SAMPLE_POOL.filter(function (o) {
+        return activeIds.indexOf(o.id) === -1;
+      });
+
+      if (available.length === 0) {
+        sel.innerHTML = `<option value="">樣本庫員警皆已加入</option>`;
+      } else {
+        let sHtml = ``;
+        available.forEach(function (o) {
+          sHtml += `<option value="${o.id}">編號 ${o.id} · ${o.name}（${o.rank}／年資 ${o.years} 年）</option>`;
+        });
+        sel.innerHTML = sHtml;
+      }
+
+      let rHtml = ``;
+      appState.officers.forEach(function (o) {
+        const disabled = appState.officers.length <= 2 ? ` disabled` : ``;
+        rHtml += `<div style="display:flex; align-items:center; justify-content:space-between; padding: var(--space-xs) 0; border-bottom: var(--rule);">
+          <span><strong>${o.name}</strong> <span class="mono-label">${o.rank} · 編號 ${o.id} · 年資 ${o.years} 年</span></span>
+          <button type="button" class="btn btn-sm btn-danger-ghost"${disabled} onclick="removeOfficer('${o.id}')" aria-label="移除 ${o.name}">移除</button>
+        </div>`;
+      });
+      listEl.innerHTML = rHtml;
+    }
+
+    /* =========================================================================
+       5. Interaction Handlers (Hoisted function declarations)
+       ========================================================================= */
+    function getSelectedOfficer() {
+      for (let i = 0; i < appState.officers.length; i++) {
+        if (appState.officers[i].id === appState.selectedOfficerId) return appState.officers[i];
+      }
+      return appState.officers[0] || null;
+    }
+
+    function getSelectedDayObj() {
+      const o = getSelectedOfficer();
+      if (!o) return makeRestDay();
+      if (!appState.schedule[o.id]) return makeRestDay();
+      return appState.schedule[o.id][appState.selectedDay] || makeRestDay();
+    }
+
+    function selectOfficerDay(officerId, dayIdx) {
+      appState.selectedOfficerId = officerId;
+      appState.selectedDay = dayIdx;
+      renderMatrix();
+      renderEditor();
+      renderInspector();
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function selectFromGantt(officerId, dayIdx) {
+      appState.selectedOfficerId = officerId;
+      appState.selectedDay = dayIdx;
+      renderEditor();
+      renderInspector();
+      const ed = document.getElementById(`editor-title`);
+      if (ed) ed.scrollIntoView({ behavior: `smooth`, block: `nearest` });
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function jumpToIssue(officerId, dayIdx) {
+      appState.selectedOfficerId = officerId;
+      appState.selectedDay = dayIdx;
+      switchScheduleView(`matrix`);
+      renderEditor();
+      renderInspector();
+      const ed = document.getElementById(`editor-title`);
+      if (ed) ed.scrollIntoView({ behavior: `smooth`, block: `center` });
+    }
+
+    function switchScheduleView(mode) {
+      appState.viewMode = mode;
+      const vMat = document.getElementById(`view-matrix`);
+      const vGan = document.getElementById(`view-gantt`);
+      const tMat = document.getElementById(`tab-matrix`);
+      const tGan = document.getElementById(`tab-gantt`);
+      if (vMat && vGan && tMat && tGan) {
+        if (mode === `matrix`) {
+          vMat.hidden = false;
+          vGan.hidden = true;
+          tMat.classList.add(`is-active`);
+          tGan.classList.remove(`is-active`);
+          tMat.setAttribute(`aria-selected`, `true`);
+          tGan.setAttribute(`aria-selected`, `false`);
+        } else {
+          vMat.hidden = true;
+          vGan.hidden = false;
+          tMat.classList.remove(`is-active`);
+          tGan.classList.add(`is-active`);
+          tMat.setAttribute(`aria-selected`, `false`);
+          tGan.setAttribute(`aria-selected`, `true`);
+        }
+      }
+      persistState();
+    }
+
+    function setGanttDay(dayIdx) {
+      appState.ganttDay = dayIdx;
+      renderGantt();
+    }
+
+    function setSelectedDayStatus(status) {
+      const o = getSelectedOfficer();
+      if (!o) return;
+      if (status === `rest`) {
+        appState.schedule[o.id][appState.selectedDay] = makeRestDay();
+      } else if (status === `leave`) {
+        appState.schedule[o.id][appState.selectedDay] = { status: `leave`, segments: [] };
+      } else {
+        const cur = appState.schedule[o.id][appState.selectedDay];
+        const segs = (cur && cur.segments && cur.segments.length > 0) ? cur.segments : cloneSegs(SHIFT_TEMPLATES.day8);
+        appState.schedule[o.id][appState.selectedDay] = { status: `duty`, segments: segs };
+      }
+      persistAndRender();
+    }
+
+    function applyShiftPreset(presetKey) {
+      const o = getSelectedOfficer();
+      if (!o) return;
+      appState.schedule[o.id][appState.selectedDay] = makeDutyDay(presetKey);
+      persistAndRender();
+    }
+
+    function addSegmentToSelected() {
+      const dayObj = getSelectedDayObj();
+      if (dayObj.status !== `duty`) return;
+      let nextStart = 480;
+      if (dayObj.segments.length > 0) {
+        const lastEnd = dayObj.segments[dayObj.segments.length - 1].endMin;
+        nextStart = Math.min(1380, lastEnd);
+      }
+      const nextEnd = Math.min(1800, nextStart + 120);
+      dayObj.segments.push({ startMin: nextStart, endMin: nextEnd, type: `patrol` });
+      persistAndRender();
+    }
+
+    function updateSegment(idx, field, val) {
+      const dayObj = getSelectedDayObj();
+      if (!dayObj.segments || !dayObj.segments[idx]) return;
+      dayObj.segments[idx][field] = val;
+      if (field === `startMin` && dayObj.segments[idx].endMin <= val) {
+        dayObj.segments[idx].endMin = Math.min(1800, val + 60);
+      }
+      persistAndRender();
+    }
+
+    function removeSegment(idx) {
+      const dayObj = getSelectedDayObj();
+      if (!dayObj.segments) return;
+      dayObj.segments.splice(idx, 1);
+      persistAndRender();
+    }
+
+    function copySelectedShiftToDays() {
+      const o = getSelectedOfficer();
+      if (!o) return;
+      const src = getSelectedDayObj();
+      const boxes = document.querySelectorAll(`.copy-day-cb:checked`);
+      if (!boxes || boxes.length === 0) return;
+
+      boxes.forEach(function (cb) {
+        const targetDay = Number(cb.value);
+        appState.schedule[o.id][targetDay] = {
+          status: src.status,
+          segments: cloneSegs(src.segments || [])
+        };
+      });
+      persistAndRender();
+    }
+
+    function handlePresetSelectChange() {
+      const sel = document.getElementById(`select-preset`);
+      if (!sel) return;
+      const presetKey = sel.value;
+      const built = buildPresetState(presetKey);
+      appState.preset = presetKey;
+      appState.officers = built.officers;
+      appState.schedule = built.schedule;
+      appState.selectedOfficerId = built.officers[0].id;
+      appState.selectedDay = 2;
+      persistAndRender();
+    }
+
+    function handleRegimeChange(val) {
+      appState.regime = val;
+      persistAndRender();
+    }
+
+    function handleRestModeChange(val) {
+      appState.restMode = val;
+      persistAndRender();
+    }
+
+    function addOfficerFromPool() {
+      const sel = document.getElementById(`select-pool-officer`);
+      if (!sel || !sel.value) return;
+      const id = sel.value;
+      let found = null;
+      for (let i = 0; i < TAIPEI_SAMPLE_POOL.length; i++) {
+        if (TAIPEI_SAMPLE_POOL[i].id === id) {
+          found = TAIPEI_SAMPLE_POOL[i];
+          break;
+        }
+      }
+      if (!found) return;
+      appState.officers.push(Object.assign({}, found));
+      appState.schedule[found.id] = [
+        makeDutyDay(`day8`), makeDutyDay(`day8`), makeDutyDay(`day8`),
+        makeDutyDay(`day8`), makeDutyDay(`day8`), makeRestDay(), makeRestDay()
+      ];
+      appState.selectedOfficerId = found.id;
+      persistAndRender();
+    }
+
+    function removeOfficer(id) {
+      if (appState.officers.length <= 2) return;
+      appState.officers = appState.officers.filter(function (o) { return o.id !== id; });
+      delete appState.schedule[id];
+      if (appState.selectedOfficerId === id) {
+        appState.selectedOfficerId = appState.officers[0].id;
+      }
+      persistAndRender();
+    }
+
+    function handleResetClick(btn) {
+      if (btn.dataset.armed !== `true`) {
+        btn.dataset.armed = `true`;
+        btn.classList.remove(`btn-danger-ghost`);
+        btn.classList.add(`btn-danger-armed`);
+        const span = btn.querySelector(`span`);
+        if (span) span.textContent = `再次點擊確認重設`;
+        return;
+      }
+      btn.dataset.armed = `false`;
+      btn.classList.remove(`btn-danger-armed`);
+      btn.classList.add(`btn-danger-ghost`);
+      const span = btn.querySelector(`span`);
+      if (span) span.textContent = `重設為標準範本`;
+
+      const sel = document.getElementById(`select-preset`);
+      if (sel) sel.value = `compliant`;
+      const built = buildPresetState(`compliant`);
+      appState.preset = `compliant`;
+      appState.regime = `standard`;
+      appState.restMode = `weekly2`;
+      appState.officers = built.officers;
+      appState.schedule = built.schedule;
+      appState.selectedOfficerId = built.officers[0].id;
+      appState.selectedDay = 2;
+
+      const regSel = document.getElementById(`select-regime`);
+      const restSel = document.getElementById(`select-rest-mode`);
+      if (regSel) regSel.value = `standard`;
+      if (restSel) restSel.value = `weekly2`;
+
+      persistAndRender();
+    }
+
+    function exportScheduleCSV() {
+      const rows = [[`編號`, `姓名`, `職稱`, `週一`, `週二`, `週三`, `週四`, `週五`, `週六`, `週日`, `週總工時(h)`, `週超時(h)`, `輪休日數`]];
+      appState.officers.forEach(function (o) {
+        const week = appState.schedule[o.id] || [];
+        const sum = lastAuditSummary.officerSummaries[o.id];
+        const row = [o.id, o.name, o.rank];
+        for (let d = 0; d < 7; d++) {
+          const dayObj = week[d] || makeRestDay();
+          if (dayObj.status === `rest`) {
+            row.push(`輪休`);
+          } else if (dayObj.status === `leave`) {
+            row.push(`補休/公假`);
+          } else {
+            const segDesc = dayObj.segments.map(function (s) {
+              return formatMin(s.startMin) + `-` + formatMin(s.endMin) + getDutyTypeInfo(s.type).label;
+            }).join(` / `);
+            row.push(segDesc);
+          }
+        }
+        row.push(String(sum.totalHours));
+        row.push(String(sum.overtimeHours));
+        row.push(String(sum.restDays));
+        rows.push(row);
+      });
+
+      const csvContent = `\uFEFF` + rows.map(function (r) {
+        return r.map(function (cell) {
+          return `"` + String(cell).replace(/"/g, `""`) + `"`;
+        }).join(`,`);
+      }).join(`\n`);
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
+        window.notebookAppApi.triggerFileDownload({
+          content: csvContent,
+          contentType: `text/csv`,
+          encoding: `UTF-8`,
+          filename: `警察一週勤務排班表.csv`
+        });
+      }
+    }
+
+    /* =========================================================================
+       6. Persistence & Boot
+       ========================================================================= */
+    async function persistState() {
+      const badge = document.getElementById(`badge-save-state`);
+      if (badge) badge.textContent = `儲存中…`;
+      if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === `function`) {
+        try {
+          await window.notebookAppApi.setAppState(appState);
+          if (badge) badge.textContent = `進度已自動儲存`;
+        } catch (err) {
+          if (badge) badge.textContent = `暫存模式`;
+        }
+      } else if (badge) {
+        badge.textContent = `本機預覽模式`;
+      }
+    }
+
+    function persistAndRender() {
+      renderAll();
+      persistState();
+    }
+
+    async function bootApp() {
+      let restored = null;
+      if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+        try {
+          restored = await window.notebookAppApi.getAppState();
+        } catch (err) {
+          restored = null;
+        }
+      }
+
+      if (restored && Array.isArray(restored.officers) && restored.officers.length > 0 && restored.schedule) {
+        appState = Object.assign(appState, restored);
+      } else {
+        const built = buildPresetState(`compliant`);
+        appState.officers = built.officers;
+        appState.schedule = built.schedule;
+        appState.selectedOfficerId = built.officers[0].id;
+        appState.selectedDay = 2;
+      }
+
+      const selPreset = document.getElementById(`select-preset`);
+      const selRegime = document.getElementById(`select-regime`);
+      const selRest = document.getElementById(`select-rest-mode`);
+      if (selPreset) selPreset.value = appState.preset || `compliant`;
+      if (selRegime) selRegime.value = appState.regime || `standard`;
+      if (selRest) selRest.value = appState.restMode || `weekly2`;
+
+      switchScheduleView(appState.viewMode || `matrix`);
+      renderAll();
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    document.addEventListener(`DOMContentLoaded`, bootApp);
+  </script>
+</body>
+</html>
